@@ -3,12 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Skill Guard · 스킬 보안 검사</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="catalog.js"></script>
+  <script defer src="review.js"></script>
+  <script defer src="publisher.js"></script>
   <script defer src="rules.js"></script>
   <script defer src="scanner.js"></script>
+  <script defer src="github.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,23 +21,30 @@
         <svg viewBox="0 0 32 36" aria-hidden="true"><path fill="#056855" d="M16 0 31 6v10q0 12-15 20Q1 28 1 16V6Z"/><path d="m9 17 5 5 10-11" stroke="#afffd6" stroke-width="3.6" fill="none"/></svg>
         Skill Guard
       </div>
-      <span class="local">로컬 전용</span>
+      <span id="mode" class="local">기기에서 분석</span>
     </div>
   </header>
   <main class="wrap">
     <section id="hero">
-      <div>
+      <div class="hero-content">
         <h1>스킬 보안 검사</h1>
-        <p>설치하기 전에 공식 배포본과 비교하고,<br>스킬 문서와 코드에 숨은 위험 신호를 확인하세요.</p>
+        <p>설치 전 공식 배포본과 비교하고 위험 신호를 확인하세요.</p>
+        <form id="github-form">
+          <label for="github-url">공개 GitHub 링크</label>
+          <div class="link-row">
+            <input id="github-url" type="url" placeholder="https://github.com/owner/repository" required autocomplete="off" spellcheck="false" aria-describedby="link-hint">
+            <button id="scan-link" class="primary" type="submit">링크 검사</button>
+          </div>
+          <small id="link-hint">저장소, 스킬 폴더, SKILL.md 링크를 지원합니다. 게시자도 함께 확인합니다.</small>
+        </form>
         <div class="actions">
-          <button id="choose" class="primary">
+          <button id="choose">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z"/></svg>
-            폴더 선택
+            로컬 폴더 선택
           </button>
           <button id="demo">예시 검사</button>
         </div>
         <input type="file" webkitdirectory multiple hidden id="picker" aria-label="스킬 폴더">
-        <small>SKILL.md가 있는 폴더 또는 여러 스킬이 담긴 상위 폴더를 선택하세요.</small>
       </div>
       <svg class="art" viewBox="0 0 420 320" fill="none" aria-hidden="true">
         <defs>
@@ -65,7 +75,18 @@
         <g fill="#069476"><circle cx="87" cy="153" r="3"/><circle cx="292" cy="37" r="4"/><circle cx="335" cy="153" r="3"/></g>
       </svg>
     </section>
-    <div id="progress" hidden><span id="status" role="status"></span><progress></progress></div>
+    <section class="policy">
+      <div class="policy-head">
+        <label>신규 게시자 차단 기준 <input id="days" type="number" min="1" max="36500" value="30" required> 일 미만</label>
+        <label><input type="checkbox" id="online"> 로컬 폴더 검사에서도 GitHub 게시자 확인</label>
+      </div>
+      <p>링크 검사는 GitHub에서 공개 파일을 읽습니다. 로컬 파일은 업로드하지 않습니다.</p>
+      <div id="account" hidden>
+        <label>설치한 저장소 <input id="repo" type="text" placeholder="GitHub 링크 또는 owner/repository" autocomplete="off" spellcheck="false"></label>
+        <p>직접 입력할 때는 스킬 하나만 선택하세요. 빈칸이면 공식본과 일치하는 스킬만 자동 조회합니다. 조회 실패 시 승인을 보류합니다.</p>
+      </div>
+    </section>
+    <div id="progress" hidden><div class="row"><span id="status" role="status"></span><button id="cancel" hidden>검사 중단</button></div><progress></progress></div>
     <p role="alert" id="error" hidden></p>
     <section id="results" hidden aria-labelledby="result-title">
       <div class="row">
@@ -73,6 +94,7 @@
         <button id="save">JSON 저장</button>
       </div>
       <p id="summary"></p>
+      <p id="remote-source" hidden></p>
       <div id="filters"></div>
       <div id="list"></div>
     </section>
@@ -87,23 +109,25 @@
         <article>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M8 11h5"/></svg>
           <h3>사칭 의심 신호</h3>
-          <p>공식 이름과 비슷한 철자, 확인되지 않은 배포자 표기와 파일 변경을 찾습니다.</p>
+          <p>공식·인기 스킬과 비슷한 철자, 다른 문자로 위장한 이름과 파일 변경을 찾습니다.</p>
         </article>
         <article>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
           <h3>위험 동작 탐지</h3>
-          <p>지시 무시, 인증 정보 접근, 외부 전송, 자동 실행 등의 흔적을 검사합니다.</p>
+          <p>설명에 없는 동작과 숨김 지시를 찾고, 민감 정보가 외부 통신에 쓰이는지 추적합니다.</p>
         </article>
       </div>
     </section>
     <details class="help">
       <summary>검사 기준과 한계</summary>
-      <p>브라우저가 전달한 파일만 이 기기에서 읽습니다. 폴더 업로드 알림이 떠도 서버로 보내지 않습니다. 숨김 파일, 링크, 접근 제한 경로는 누락될 수 있으므로 전체 경로 확인에는 CLI를 사용하세요.</p>
+      <p>GitHub 링크에서는 지정한 커밋의 SKILL.md가 있는 폴더와 그 하위 파일을 검사합니다. 외부 저장소에 공식본과 같은 파일이 있어도 실제 저장소는 외부로 표시합니다.</p>
+      <p>브라우저가 전달한 파일만 이 기기에서 읽습니다. 선택한 파일은 업로드하지 않습니다. 숨김 파일, 링크, 접근 제한 경로가 누락될 수 있습니다. 격리 실행과 업데이트 감시는 CLI에서 지원합니다.</p>
+      <p>계정 연령은 저장소 소유자를 기준으로 합니다. 직접 입력한 저장소와 실제 설치 경로가 같은지는 별도로 확인하세요. 차단은 검사 승인 거부이며 운영체제의 실행 권한을 바꾸지 않습니다.</p>
       <p>개인 제작 여부는 파일만으로 확정할 수 없습니다. 출처 미확인에는 개인·외부 제작 스킬과 목록에 없는 버전이 포함됩니다. 공식본도 동일한 규칙으로 검사합니다.</p>
       <p>최대 5,000개, 개별 4 MiB, 총 64 MiB입니다. 압축 파일 내부와 바이너리 동작은 분석하지 않습니다. 검사 결과는 안전을 보장하지 않습니다.</p>
       <div id="sources"></div>
     </details>
   </main>
-  <footer class="wrap">Skill Guard v0.1.0 <span>선택한 파일을 실행하거나 수정하지 않습니다.</span></footer>
+  <footer class="wrap">Skill Guard v0.2.0 <span>이 화면에서는 선택한 파일을 실행하거나 수정하지 않습니다.</span></footer>
 </body>
 </html>

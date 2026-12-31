@@ -36,7 +36,14 @@ button {
   background: #fff; color: var(--ink); cursor: pointer; font: inherit; font-weight: 600;
   border: 1px solid #c6d9d2; padding: 8px 15px; border-radius: 10px; justify-content: center;
 }
-.actions button { padding: 12px 24px; font-size: 16px; }
+.hero-content { width: 61%; }
+#github-form label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 7px; }
+.link-row { display: flex; gap: 8px; }
+#github-url { flex: 1; min-width: 0; border: 1px solid #abc9c0; border-radius: 10px; padding: 12px 15px; color: var(--ink); font: inherit; }
+#github-url:focus { outline: 3px solid #05685533; border-color: var(--green); }
+#scan-link { padding: 12px 22px; }
+#link-hint { margin: 8px 0 21px; }
+.actions button { padding: 8px 16px; font-size: 14px; }
 button:hover { background: #f0f7f4; border-color: #91b6a9; }
 button:disabled { opacity: .55; cursor: wait; }
 .primary, button[aria-pressed=true] { background: var(--green); color: white; border-color: var(--green); }
@@ -44,6 +51,22 @@ button:disabled { opacity: .55; cursor: wait; }
 button svg, article svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 small { display: block; font-size: 13px; margin-top: 15px; }
 #intro, #results { margin-top: 32px; }
+.policy { background: white; margin-top: 18px; padding: 18px 24px; border: 1px solid var(--line); border-radius: 16px; }
+.policy label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.policy-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 30px; }
+#days { padding: 4px 6px; border-radius: 7px; border: 1px solid #afc9be; width: 85px; }
+.policy p { font-size: 13px; margin-top: 5px; }
+.policy input { accent-color: var(--green); font: inherit; color: var(--ink); min-width: 0; }
+.policy input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+#account { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px; margin-top: 14px; }
+#account p { flex-basis: 100%; }
+#account input { padding: 8px 12px; border-radius: 8px; border: 1px solid #afc9be; }
+#account label { max-width: 100%; font-size: 14px; }
+#account label:first-child { flex: 1 1 300px; }
+#repo { flex: 1; }
+#result-title.blocked { color: #af292c; }
+#result-title:focus { outline: none; }
+#save { flex-shrink: 0; }
 .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 15px 0 24px; }
 article, .result, .help, #progress { background: white; border-radius: 16px; border: 1px solid var(--line); }
 article { padding: 25px 26px; }
@@ -57,6 +80,7 @@ footer { font-size: 13px; padding: 23px 0 32px; }
 #progress, #error { margin-top: 16px; padding: 20px; }
 progress { width: 100%; accent-color: var(--green); height: 9px; }
 #summary { margin: 9px 0 15px; font-size: 14px; }
+#remote-source { color: var(--green); font-size: 14px; margin: -8px 0 16px; }
 #filters, .tags { flex-wrap: wrap; gap: 7px; }
 #filters button { font-size: 13px; border-radius: 32px; padding: 6px 13px; }
 .result { margin-top: 13px; padding-inline: 22px; }
@@ -83,6 +107,11 @@ progress { width: 100%; accent-color: var(--green); height: 9px; }
   article { padding: 20px; }
 }
 @media (max-width: 720px) {
+  #result-title { font-size: 18px; line-height: 1.4; }
+  #save { padding: 7px 10px; font-size: 13px; }
+  .hero-content { width: 100%; }
+  #github-url { font-size: 14px; padding: 11px; }
+  #scan-link { font-size: 14px; padding: 11px 15px; }
   .bar { height: 62px; }
   #hero { margin-top: 20px; padding: 30px 22px 23px; }
   .art { width: 118px; right: -7px; top: 1px; }
@@ -96,4 +125,8 @@ progress { width: 100%; accent-color: var(--green); height: 9px; }
   .tags { order: 3; width: 100%; }
   footer { align-items: start; flex-direction: column; gap: 0; }
 }
-@media (max-width: 350px) { .art { display: none; } }
+@media (max-width: 370px) {
+  .art { display: none; }
+  .link-row { flex-direction: column; }
+  .actions { flex-wrap: wrap; }
+}

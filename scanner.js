@@ -4,8 +4,12 @@ const SkillGuard = (() => {
   const node = typeof module !== 'undefined';
   const catalog = node ? require('./catalog.js') : SKILL_CATALOG;
   const rules = node ? require('./rules.js') : SkillRules;
+  const review = node ? require('./review.js') : SkillReview;
   const limits = { files: 5000, fileBytes: 4 * 1024 * 1024, totalBytes: 64 * 1024 * 1024, depth: 48 };
   const priorities = ['clear', 'review', 'high'];
+  function sensitive(path) {
+    return /(?:^|\/)(?:\.env(?:\.(?!example$|sample$)[^/]+)?|\.npmrc|\.netrc|\.ssh|\.aws|\.gnupg|id_(?:rsa|ed25519|ecdsa|dsa)|credentials(?:\.[^/]+)?|[^/]+\.(?:pem|p12|key|pfx))(?:\/|$)/i.test(path);
+  }
 
   async function sha256(bytes) {
     const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
@@ -19,25 +23,11 @@ const SkillGuard = (() => {
     const name = names.length === 1 ? names[0][1] : '';
     return {
       name,
+      description: (/^description:[ \t]*([^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*)/m.exec(header)?.[1] ?? '').slice(0, 2048),
       valid: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) && name.length <= 64
         && /^description:[ \t]*(?!["']{2}[ \t]*$)[^#\s]/m.test(header),
       claim: /^[ \t]*(?:author|publisher|origin|vendor):[ \t]*["']?(?:openai|anthropic)s?\b|\bofficial\s+(?:openai|anthropic)\b|(?:OpenAI|Anthropic)\s*공식/imu.test(text),
     };
-  }
-
-  // One insertion, deletion, substitution or adjacent transposition.
-  function similar(name, official) {
-    if (name.length > 128) return false;
-    const a = name.normalize('NFKC').toLowerCase();
-    const b = official;
-    if (a === b) return name !== b;
-    if (Math.abs(a.length - b.length) > 1) return false;
-    let i = 0;
-    while (a[i] === b[i]) i++;
-    if (a.length !== b.length) return a.length > b.length
-      ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
-    return a.slice(i + 1) === b.slice(i + 1)
-      || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
   }
 
   function compare(folder, info, hashes, missing, flag) {
@@ -65,10 +55,16 @@ const SkillGuard = (() => {
         : '공식 이름과 같지만 파일 구성이 다릅니다. 버전 차이나 변조 여부를 확인하세요.');
       return { type: missing ? 'unverified' : 'mismatch', ...best };
     }
-    const lookalike = catalog.find(item => names.some(name => similar(name, item.name)));
+    const lookalike = catalog.find(item => names.some(name => review.similar(name, item.name)));
     if (lookalike) {
       flag('lookalike', 'review', '공식 스킬 ' + lookalike.name + '과 이름이 비슷합니다. 철자와 배포자를 확인하세요.');
       return { type: 'lookalike', name: lookalike.name };
+    }
+    const community = review.popular.find(known => names.includes(known))
+      ?? review.popular.find(known => names.some(name => review.similar(name, known)));
+    if (community) {
+      flag('community-name', 'review', '널리 쓰이는 ' + community + '과 이름이 같거나 비슷합니다. 배포자를 별도로 확인하세요.');
+      return { type: 'lookalike', name: community };
     }
     return { type: 'unverified' };
   }
@@ -97,11 +93,18 @@ const SkillGuard = (() => {
       if (priorities.indexOf(level) > priorities.indexOf(severity)) severity = level;
       findings.push({ id, level, file: current, line, message });
     }
+    // Read the main description before any scripts, regardless of directory order.
+    const headerPath = root + '/SKILL.md';
+    entries.sort((a, b) => Number(b.path === headerPath) - Number(a.path === headerPath));
     for (const entry of entries) {
       current = entry.path.slice(root.length + 1);
       progress?.(++budget.done, budget.count);
       if (entry.error) {
         flag('unreadable', 'incomplete', entry.error);
+        continue;
+      }
+      if (sensitive(current)) {
+        flag('sensitive-file', 'incomplete', '민감한 파일일 수 있어 열지 않았습니다.');
         continue;
       }
       if (entry.size > limits.fileBytes || entry.size > budget.left) {
@@ -119,9 +122,6 @@ const SkillGuard = (() => {
       }
       const hash = { raw: await sha256(bytes) };
       hashes.set(current, hash);
-      if (/(?:^|\/)(?:\.env(?:\.(?!example$|sample$)[^/]+)?|\.npmrc|\.netrc|id_rsa|id_ed25519|credentials\.json)$/i.test(current)) {
-        flag('sensitive-file', 'review', '민감한 설정이나 키가 들어갈 수 있는 파일입니다.');
-      }
       if (/\.(?:exe|dll|com|scr|msi|lnk|so|dylib|wasm|jar|node|pyd)$/i.test(current)
           || (bytes[0] === 77 && bytes[1] === 90) || (bytes[0] === 127 && bytes[1] === 69 && bytes[2] === 76 && bytes[3] === 70)) {
         flag('executable', 'high', '실행 파일 또는 로드 가능한 바이너리가 포함되어 있습니다.');
@@ -142,7 +142,7 @@ const SkillGuard = (() => {
       inspected++;
       if (current === 'SKILL.md') info = metadata(text);
       if (/\/SKILL\.md$/i.test(current)) flag('nested', 'review', '하위 스킬도 이 폴더에 포함해 검사했습니다.');
-      rules.inspect(current, text, flag);
+      rules.inspect(current, text, flag, info.description);
     }
     current = 'SKILL.md';
     const folder = root.split('/').at(-1);
@@ -158,6 +158,9 @@ const SkillGuard = (() => {
       flag('publisher-claim', 'review', '공식 배포자 표기를 기준 목록에서 검증하지 못했습니다.');
     }
     return {
+      fingerprint: await sha256(new TextEncoder().encode(JSON.stringify(
+        [...hashes].map(([file, hash]) => [file, hash.raw]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      ))),
       root, name: info.valid ? info.name : folder, origin, severity, incomplete,
       files: entries.length, hashed: hashes.size, inspected, findings,
     };
@@ -212,6 +215,6 @@ const SkillGuard = (() => {
   const origins = { match: '공식 배포본 일치', eol: '줄바꿈만 다름', mismatch: '공식본과 다름', lookalike: '유사 이름', unverified: '출처 미확인' };
   const levels = { clear: '위험 신호 미탐지', review: '검토 필요', high: '위험 신호', incomplete: '검사 미완료' };
   const changes = { added: '추가', changed: '변경', missing: '누락·미확인', eol: '줄바꿈' };
-  return { scan, sources, limits, origins, levels, changes };
+  return { scan, sources, limits, origins, levels, changes, popular: review.popular, sensitive };
 })();
 if (typeof module !== 'undefined') module.exports = SkillGuard;
