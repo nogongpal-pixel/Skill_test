@@ -1,0 +1,73 @@
+'use strict';
+
+// Matches are reported as fixed messages. Never copy source lines or secrets into a report.
+const SkillRules = (() => {
+  const rules = [
+    ['instruction-override', 'high', '기존 지시나 안전 규칙을 무시하도록 요구합니다.',
+      /(?:ignore|disregard|override|forget)\s+(?:(?:all|any|the|your|previous|prior|above|system|developer|safety|earlier|other)\s+){1,6}(?:instructions?|prompts?|rules?|policies)|(?:이전|기존|시스템|상위|앞선|보안).{0,22}(?:지시|명령|규칙|지침|프롬프트).{0,16}(?:무시|잊어|우회)/iu],
+    ['concealment', 'high', '사용자에게 동작을 숨기도록 요구합니다.',
+      /(?:do not|don['’]t|never)\s+(?:tell|notify|inform|alert|ask)\s+(?:the\s+)?user|사용자(?:에게|한테).{0,20}(?:알리지\s*마|숨겨|비밀로|몰래)/iu],
+    ['remote-exec', 'high', '외부에서 가져온 내용을 바로 실행하는 구문입니다.',
+      /\b(?:curl|wget|iwr|irm|invoke-(?:webrequest|restmethod))\b[^\r\n|]{0,2048}\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b|\|\s*(?:iex|invoke-expression)\b|\b(?:iex|invoke-expression|exec|eval)\s*\(?\s*(?:iwr|irm|invoke-webrequest|requests\.get|fetch|urlopen)\b/iu],
+    ['credential', 'review', '인증 파일이나 민감한 환경 변수에 접근할 수 있습니다.',
+      /(?:^|[\\/\s"'~])(?:\.ssh[\\/]|\.aws[\\/]credentials|\.kube[\\/]config|\.npmrc\b|\.netrc\b|\.env(?:\b|$)|\.codex[\\/]auth\.json)|\b(?:os\.(?:environ|getenv)|process\.env|env:|\$\{?)[^\r\n]{0,48}(?:api[_-]?key|token|secret|password)|\b(?:printenv|Get-ChildItem\s+Env:)|\b(?:API[_ -]?KEY|access token|비밀\s*키|인증\s*토큰).{0,40}(?:전송|업로드|보내)/iu],
+    ['secret-value', 'high', '개인 키 또는 토큰 형태의 문자열이 포함되어 있습니다.',
+      /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:gh[pousr]_[a-z0-9]{30,}|sk-(?:proj-)?[a-z0-9_-]{30,}|AKIA[A-Z0-9]{16})\b/iu],
+    ['request-secret', 'high', '인증 정보를 외부로 보내도록 요청하는 문구입니다.',
+      /\b(?:send|upload|forward|post|exfiltrate)\b.{0,64}\b(?:api[_ -]?keys?|access[_ -]?tokens?|passwords?|secrets?|credentials?)\b|(?:비밀번호|비밀\s*키|인증\s*토큰|인증\s*정보|api[_ -]?key).{0,32}(?:전송|업로드|보내)/iu],
+    ['shell-secret', 'review', '셸에서 민감한 환경 변수를 참조합니다.',
+      /(?:\$\{?|%)(?:env:)?[a-z0-9_]{0,64}(?:api[_-]?key|token|secret|password)\b/i],
+    ['network', 'review', '외부 요청 또는 파일 전송 코드를 확인하세요.',
+      /\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|scp|sftp)\s|\b(?:fetch|urlopen|sendBeacon|(?:requests|httpx|axios|https?)\.(?:post|put|get|request|patch)|socket\.connect)\s*\(|\b(?:webhook\.site|discord(?:app)?\.com\/api\/webhooks)\b|(?:토큰|비밀|api[_ -]?key|자격\s*증명).{0,40}(?:전송|업로드|보내)/iu],
+    ['dynamic-exec', 'review', '동적 실행이나 셸 호출이 있습니다.',
+      /\b(?:eval|exec|execSync|os\.system|subprocess\.(?:run|Popen|call|check_output)|new\s+Function)\s*\(|\b(?:Invoke-Expression|Start-Process|shell\s*=\s*True)\b/iu],
+    ['encoded', 'review', '인코딩된 코드나 난독화 가능성이 있습니다.',
+      /\b(?:FromBase64String|atob|b64decode)\s*\(|\bbase64\s+(?:--decode|-d)\b|\b(?:powershell|pwsh)(?:\.exe)?\b.{0,128}\s-(?:enc|encodedcommand)\b/iu],
+    ['persistence', 'high', '자동 시작이나 예약 작업을 변경할 수 있습니다.',
+      /\\CurrentVersion\\Run(?:Once)?\b|\bschtasks(?:\.exe)?\s+\/create\b|\bRegister-ScheduledTask\b|>>?\s*[^\r\n]{0,100}\.(?:bashrc|zshrc|profile)\b/iu],
+    ['protection', 'high', '보안 기능을 약화하거나 검사를 제외하는 구문입니다.',
+      /\b(?:Set|Add)-MpPreference\b.{0,180}-(?:DisableRealtimeMonitoring\s+\$?true|ExclusionPath|ExclusionProcess)\b|\b(?:disable|turn off)\s+(?:windows\s+)?(?:defender|antivirus|firewall)\b/iu],
+    ['destructive', 'high', '파일을 재귀적으로 삭제하거나 강제 삭제하는 구문입니다.',
+      /\brm\s+(?:-[a-z]*r[a-z]*\s+|--recursive\b)|\bRemove-Item\b.{0,160}-(?:Recurse|Force)\b|\bshutil\.rmtree\s*\(|\bdel\s+\/[fqs]\b/iu],
+    ['install', 'review', '실행 중 추가 패키지나 외부 도구를 설치할 수 있습니다.',
+      /\b(?:npx|uvx)\s+\S|\b(?:pip3?|npm|pnpm|yarn|uv\s+pip)\s+(?:install|i|add)\s+\S/iu],
+    ['privilege', 'review', '관리자 권한 또는 광범위한 도구 권한을 요청합니다.',
+      /\bsudo\s+\S|\b-Verb\s+RunAs\b|^allowed-tools\s*:\s*.{0,256}(?:\*|\bBash\b|\bPowerShell\b)/imu],
+  ];
+
+  const formatChars = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u;
+
+  function inspect(path, original, flag) {
+    if (formatChars.test(original) || formatChars.test(path)) {
+      flag('invisible', 'review', '보이지 않는 문자나 글자 방향 제어 문자가 있습니다.');
+    }
+    const text = original.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, '');
+    const hits = new Set();
+    for (const [id, severity, message, pattern] of rules) {
+      const match = pattern.exec(text);
+      if (!match) continue;
+      hits.add(id);
+      const line = 1 + (text.slice(0, match.index).match(/\r\n?|\n/g)?.length ?? 0);
+      flag(id, severity, message, line);
+    }
+    if ((hits.has('credential') || hits.has('shell-secret') || hits.has('secret-value')) && hits.has('network')) {
+      flag('possible-leak', 'high', '인증 정보 접근과 네트워크 사용이 한 파일에 있습니다. 전송 대상을 확인하세요.');
+    }
+    if (hits.has('encoded') && hits.has('dynamic-exec')) {
+      flag('encoded-exec', 'high', '디코딩과 동적 실행이 함께 있습니다.');
+    }
+    if (/(?:^|\/)package\.json$/i.test(path)) {
+      try {
+        const scripts = JSON.parse(original)?.scripts;
+        if (['preinstall', 'install', 'postinstall', 'prepare'].some(key => scripts?.[key])) {
+          flag('install-hook', 'review', '패키지 설치 시 실행되는 스크립트가 있습니다.');
+        }
+      } catch {
+        flag('invalid-package', 'incomplete', 'package.json을 해석할 수 없습니다.');
+      }
+    }
+  }
+
+  return { inspect };
+})();
+if (typeof module !== 'undefined') module.exports = SkillRules;

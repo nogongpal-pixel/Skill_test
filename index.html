@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Skill Guard · 스킬 보안 검사</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="scanner.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg viewBox="0 0 32 36" aria-hidden="true"><path fill="#056855" d="M16 0 31 6v10q0 12-15 20Q1 28 1 16V6Z"/><path d="m9 17 5 5 10-11" stroke="#afffd6" stroke-width="3.6" fill="none"/></svg>
+        Skill Guard
+      </div>
+      <span class="local">로컬 전용</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="hero">
+      <div>
+        <h1>스킬 보안 검사</h1>
+        <p>설치하기 전에 공식 배포본과 비교하고,<br>스킬 문서와 코드에 숨은 위험 신호를 확인하세요.</p>
+        <div class="actions">
+          <button id="choose" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z"/></svg>
+            폴더 선택
+          </button>
+          <button id="demo">예시 검사</button>
+        </div>
+        <input type="file" webkitdirectory multiple hidden id="picker" aria-label="스킬 폴더">
+        <small>SKILL.md가 있는 폴더 또는 여러 스킬이 담긴 상위 폴더를 선택하세요.</small>
+      </div>
+      <svg class="art" viewBox="0 0 420 320" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="shield" x2=".85" y2="1">
+            <stop stop-color="#23b894"/><stop offset=".48" stop-color="#07836e"/><stop offset="1" stop-color="#055248"/>
+          </linearGradient>
+          <linearGradient id="edge" x2="1" y2=".8">
+            <stop stop-color="#e4fff6"/><stop offset=".5" stop-color="#70dabc"/><stop offset="1" stop-color="#2d9e88"/>
+          </linearGradient>
+          <radialGradient id="shadow"><stop stop-color="#107762" stop-opacity=".27"/><stop offset="1" stop-color="#107762" stop-opacity="0"/></radialGradient>
+          <linearGradient id="light"><stop stop-color="#72ffd6" stop-opacity="0"/><stop offset=".5" stop-color="#d5ffef"/><stop offset="1" stop-color="#72ffd6" stop-opacity="0"/></linearGradient>
+        </defs>
+        <g stroke="#66bca4" stroke-width=".9">
+          <circle cx="210" cy="153" r="142" opacity=".3"/>
+          <circle cx="210" cy="153" r="124" stroke-dasharray="3 6" opacity=".62"/>
+          <circle cx="210" cy="153" r="106" opacity=".4"/>
+          <path d="M11 153h398M210 0v308" stroke-dasharray="2 5" opacity=".58"/>
+          <path d="M90 64h27l25 25m179 131h-23l-27-27M73 215h32l35-35m218-89h-43l-37 37"/>
+          <g fill="#f4fffa" stroke-width="2"><circle cx="90" cy="64" r="4"/><circle cx="321" cy="220" r="4"/><circle cx="73" cy="215" r="4"/><circle cx="358" cy="91" r="4"/></g>
+        </g>
+        <ellipse cx="210" cy="275" rx="96" ry="12" fill="url(#shadow)"/>
+        <path d="m210 47 91 34v60q-1 73-91 119-90-46-91-119V81Z" fill="url(#edge)" stroke="#8ad7c0" stroke-width="2"/>
+        <path d="m210 52 86 33v56q0 70-86 112-86-42-86-112V85Z" fill="url(#shield)"/>
+        <path d="m210 64 75 29v48q0 62-75 100-75-38-75-100V93Z" stroke="#b4ffde" stroke-opacity=".7"/>
+        <path d="M210 52v201q-86-42-86-112V85Z" fill="#68e0b6" opacity=".16"/>
+        <path d="m171 146 27 27 54-58" stroke="#ecfff6" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="56" y="186" width="308" height="2" fill="url(#light)"/>
+        <g fill="#069476"><circle cx="87" cy="153" r="3"/><circle cx="292" cy="37" r="4"/><circle cx="335" cy="153" r="3"/></g>
+      </svg>
+    </section>
+    <div id="progress" hidden><span id="status" role="status"></span><progress></progress></div>
+    <p role="alert" id="error" hidden></p>
+    <section id="results" hidden aria-labelledby="result-title">
+      <div class="row">
+        <h2 id="result-title" tabindex="-1">검사 결과</h2>
+        <button id="save">JSON 저장</button>
+      </div>
+      <p id="summary"></p>
+      <div id="filters"></div>
+      <div id="list"></div>
+    </section>
+    <section id="intro">
+      <h2>검사 항목</h2>
+      <div class="checks">
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 2 4 .5.5 4 2 3.5-2 3.5-.5 4-4 .5-3 2-3-2-4-.5-.5-4-2-3.5 2-3.5.5-4L9 4Z"/><path d="m8 12 3 3 5-6"/></svg>
+          <h3>공식 배포본 비교</h3>
+          <p>OpenAI와 Anthropic의 배포본 <b id="count"></b>와 파일별 SHA-256 지문을 대조합니다.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M8 11h5"/></svg>
+          <h3>사칭 의심 신호</h3>
+          <p>공식 이름과 비슷한 철자, 확인되지 않은 배포자 표기와 파일 변경을 찾습니다.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
+          <h3>위험 동작 탐지</h3>
+          <p>지시 무시, 인증 정보 접근, 외부 전송, 자동 실행 등의 흔적을 검사합니다.</p>
+        </article>
+      </div>
+    </section>
+    <details class="help">
+      <summary>검사 기준과 한계</summary>
+      <p>브라우저가 전달한 파일만 이 기기에서 읽습니다. 폴더 업로드 알림이 떠도 서버로 보내지 않습니다. 숨김 파일, 링크, 접근 제한 경로는 누락될 수 있으므로 전체 경로 확인에는 CLI를 사용하세요.</p>
+      <p>개인 제작 여부는 파일만으로 확정할 수 없습니다. 출처 미확인에는 개인·외부 제작 스킬과 목록에 없는 버전이 포함됩니다. 공식본도 동일한 규칙으로 검사합니다.</p>
+      <p>최대 5,000개, 개별 4 MiB, 총 64 MiB입니다. 압축 파일 내부와 바이너리 동작은 분석하지 않습니다. 검사 결과는 안전을 보장하지 않습니다.</p>
+      <div id="sources"></div>
+    </details>
+  </main>
+  <footer class="wrap">Skill Guard v0.1.0 <span>선택한 파일을 실행하거나 수정하지 않습니다.</span></footer>
+</body>
+</html>
