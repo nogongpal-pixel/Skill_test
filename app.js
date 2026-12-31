@@ -4,6 +4,44 @@ const $ = id => document.getElementById(id);
 const { sources, levels, origins, changes, limits } = SkillGuard;
 let lastReport;
 let activeRequest;
+const tabs = [$('link-tab'), $('folder-tab')];
+function selectTab(tab) {
+  for (const current of tabs) {
+    const selected = current === tab;
+    current.setAttribute('aria-selected', String(selected));
+    current.tabIndex = selected ? 0 : -1;
+    $(current.getAttribute('aria-controls')).hidden = !selected;
+  }
+  tab.focus();
+  $('error').hidden = true;
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    selectTab(event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[1] : tabs[1 - tabs.indexOf(tab)]);
+  });
+}
+function toggleSettings(open) {
+  $('policy').hidden = !open;
+  $('settings').setAttribute('aria-expanded', String(open));
+}
+$('settings').addEventListener('click', () => toggleSettings($('policy').hidden));
+function validThreshold() {
+  if (!$('days').validity.valid) toggleSettings(true);
+  return $('days').reportValidity();
+}
+for (const id of ['show-guide', 'result-guide']) {
+  $(id).addEventListener('click', () => $('guide').showModal());
+}
+$('close-guide').addEventListener('click', () => $('guide').close());
+$('guide').addEventListener('click', event => {
+  if (event.target !== $('guide')) return;
+  const box = $('guide').getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right
+    || event.clientY < box.top || event.clientY > box.bottom) $('guide').close();
+});
 $('online').addEventListener('change', () => {
   $('account').hidden = !$('online').checked;
   $('mode').textContent = $('online').checked ? '게시자 확인 켜짐' : '기기에서 분석';
@@ -84,6 +122,7 @@ function render(report) {
   const priority = item => ({ high: 3, review: 2, clear: 0 })[item.severity] + Number(item.incomplete) * 0.5;
   const results = [...report.results].sort((a, b) => priority(b) - priority(a));
   $('intro').hidden = true;
+  $('result-guide').hidden = false;
   $('results').hidden = false;
   $('result-title').textContent = report.demo ? '예시 검사 결과' : '검사 결과 · ' + Publisher.decisions[report.decision];
   $('result-title').classList.toggle('blocked', report.decision === 'blocked');
@@ -118,7 +157,7 @@ function render(report) {
   $('filters').firstChild.click();
   $('filters').hidden = results.length === 1;
   $('result-title').focus({ preventScroll: true });
-  $('results').scrollIntoView({ block: 'nearest' });
+  $('results').scrollIntoView({ block: 'start' });
 }
 
 async function run(root, entries, demo = false, link = '') {
@@ -127,6 +166,8 @@ async function run(root, entries, demo = false, link = '') {
   const days = $('days').valueAsNumber;
   const controller = new AbortController();
   activeRequest = controller;
+  for (const tab of tabs) tab.disabled = true;
+  $('result-guide').hidden = true;
   $('github-url').disabled = $('scan-link').disabled = true;
   $('cancel').hidden = !link;
   if (link) $('mode').textContent = 'GitHub 조회 중';
@@ -166,6 +207,7 @@ async function run(root, entries, demo = false, link = '') {
     $('error').hidden = false;
   } finally {
     activeRequest = null;
+    for (const tab of tabs) tab.disabled = false;
     $('mode').textContent = $('online').checked ? '게시자 확인 켜짐' : '기기에서 분석';
     $('github-url').disabled = $('scan-link').disabled = false;
     $('online').disabled = $('repo').disabled = $('days').disabled = false;
@@ -176,12 +218,12 @@ async function run(root, entries, demo = false, link = '') {
 
 $('github-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (!activeRequest && $('days').reportValidity()) run(null, null, false, $('github-url').value.trim());
+  if (!activeRequest && validThreshold()) run(null, null, false, $('github-url').value.trim());
 });
 $('cancel').addEventListener('click', () => activeRequest?.abort());
 
 $('choose').addEventListener('click', () => {
-  if (!$('online').checked || $('days').reportValidity()) $('picker').click();
+  if (!$('online').checked || validThreshold()) $('picker').click();
 });
 $('picker').addEventListener('change', () => {
   const files = $('picker').files;

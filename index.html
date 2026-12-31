@@ -3,131 +3,157 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f7ff">
+  <meta name="description" content="GitHub 링크나 로컬 폴더의 에이전트 스킬을 실행하지 않고 공식 배포본과 비교하고 위험 신호를 확인하세요.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Skill Guard · 스킬 보안 검사</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%23254ce4' d='M18 1 34 7v11q0 12-16 21Q2 30 2 18V7Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='4' d='m10 19 5.5 5.5L27 13'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="catalog.js"></script>
   <script defer src="review.js"></script>
   <script defer src="publisher.js"></script>
   <script defer src="rules.js"></script>
   <script defer src="scanner.js"></script>
   <script defer src="github.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .7A11.6 11.6 0 0 0 8.33 23.3c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.26 3.38.96.11-.75.41-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.73 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.11-3.08 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.63 1.6.23 2.78.11 3.08.74.82 1.19 1.85 1.19 3.12 0 4.46-2.71 5.43-5.3 5.72.42.36.79 1.07.79 2.16v3.17c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18.5V6a2 2 0 0 1 2-2H9l2.6 3h7a2 2 0 0 1 2 2v1M3 19.5l2.5-9h17l-2.5 9Z"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  </svg>
   <header>
     <div class="wrap bar">
       <div class="brand">
-        <svg viewBox="0 0 32 36" aria-hidden="true"><path fill="#056855" d="M16 0 31 6v10q0 12-15 20Q1 28 1 16V6Z"/><path d="m9 17 5 5 10-11" stroke="#afffd6" stroke-width="3.6" fill="none"/></svg>
+        <svg viewBox="0 0 36 40" aria-hidden="true"><path fill="#254ce4" stroke="none" d="M18 1 34 7v11q0 12-16 21Q2 30 2 18V7Z"/><path fill="#507aff" stroke="none" d="M18 1v38Q2 30 2 18V7Z"/><path d="m10 19 5.5 5.5L27 13" stroke="white" stroke-width="3.6"/></svg>
         Skill Guard
       </div>
-      <span id="mode" class="local">기기에서 분석</span>
+      <div class="utilities">
+        <span id="mode" role="status">기기에서 분석</span>
+        <a href="https://github.com/nogongpal-pixel/Skill_test" target="_blank" rel="noopener noreferrer" aria-label="GitHub 저장소 열기 (새 탭)">
+          <svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+          <svg class="external" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+        </a>
+      </div>
     </div>
   </header>
-  <main class="wrap">
-    <section id="hero">
-      <div class="hero-content">
-        <h1>스킬 보안 검사</h1>
-        <p>설치 전 공식 배포본과 비교하고 위험 신호를 확인하세요.</p>
-        <form id="github-form">
-          <label for="github-url">공개 GitHub 링크</label>
-          <div class="link-row">
-            <input id="github-url" type="url" placeholder="https://github.com/owner/repository" required autocomplete="off" spellcheck="false" aria-describedby="link-hint">
-            <button id="scan-link" class="primary" type="submit">링크 검사</button>
+  <main>
+    <section id="hero" aria-labelledby="page-title">
+      <div class="wrap stage">
+        <div class="hero-content">
+          <h1 id="page-title">스킬 보안 검사</h1>
+          <p class="lead">설치하기 전에 스킬의 출처와 코드에 숨은 위험 신호를 확인하세요.</p>
+          <div class="controls">
+            <div role="tablist" aria-label="검사할 곳">
+              <button role="tab" id="link-tab" aria-selected="true" aria-controls="github-form">
+                <svg aria-hidden="true"><use href="#github"/></svg>GitHub 링크
+              </button>
+              <button role="tab" id="folder-tab" aria-selected="false" aria-controls="local-panel" tabindex="-1">
+                <svg aria-hidden="true"><use href="#folder"/></svg>로컬 폴더
+              </button>
+            </div>
+            <button id="settings" aria-controls="policy" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+              검사 설정
+            </button>
           </div>
-          <small id="link-hint">저장소, 스킬 폴더, SKILL.md 링크를 지원합니다. 게시자도 함께 확인합니다.</small>
-        </form>
-        <div class="actions">
-          <button id="choose">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z"/></svg>
-            로컬 폴더 선택
-          </button>
-          <button id="demo">예시 검사</button>
+          <form role="tabpanel" id="github-form" aria-labelledby="link-tab">
+            <div class="link-row">
+              <label class="url-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4m-3.5-2 2.2-2.2a4.6 4.6 0 1 1 6.5 6.5L17 13.5M7 10.5l-2.2 2.2a4.6 4.6 0 1 0 6.5 6.5l2.2-2.2"/></svg>
+                <input id="github-url" type="url" placeholder="https://github.com/owner/repo" aria-label="공개 GitHub 링크" required autocomplete="off" spellcheck="false" aria-describedby="link-hint">
+              </label>
+              <button id="scan-link" class="primary" type="submit"><svg aria-hidden="true"><use href="#scan"/></svg>링크 검사</button>
+            </div>
+            <p class="hint" id="link-hint">공개 저장소, 스킬 폴더 또는 SKILL.md 링크를 붙여넣으세요.</p>
+          </form>
+          <div role="tabpanel" id="local-panel" aria-labelledby="folder-tab" hidden>
+            <button id="choose"><svg aria-hidden="true"><use href="#folder"/></svg>로컬 폴더 선택</button>
+            <input type="file" webkitdirectory multiple hidden id="picker" aria-label="스킬 폴더">
+            <p class="hint">SKILL.md가 있는 폴더나 여러 스킬을 담은 상위 폴더를 선택하세요.</p>
+          </div>
+          <div id="policy" hidden>
+            <label>계정 생성 후 <input id="days" type="number" min="1" max="36500" value="30" required> 일 미만 차단</label>
+            <p>링크 검사에서는 GitHub 저장소 소유자의 계정 생성일을 확인합니다.</p>
+            <label class="switch"><input type="checkbox" id="online"> 로컬 검사 시 GitHub 게시자 확인</label>
+            <div id="account" hidden>
+              <label for="repo">설치한 저장소</label>
+              <input id="repo" type="text" placeholder="GitHub 링크 또는 owner/repository" autocomplete="off" spellcheck="false">
+              <p>저장소를 입력한 경우 스킬 하나만 선택하세요. 빈칸이면 공식 배포본과 일치하는 스킬만 조회합니다. 확인할 수 없으면 승인을 보류합니다.</p>
+            </div>
+          </div>
+          <button id="demo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg>예시 검사</button>
         </div>
-        <input type="file" webkitdirectory multiple hidden id="picker" aria-label="스킬 폴더">
-      </div>
-      <svg class="art" viewBox="0 0 420 320" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="shield" x2=".85" y2="1">
-            <stop stop-color="#23b894"/><stop offset=".48" stop-color="#07836e"/><stop offset="1" stop-color="#055248"/>
-          </linearGradient>
-          <linearGradient id="edge" x2="1" y2=".8">
-            <stop stop-color="#e4fff6"/><stop offset=".5" stop-color="#70dabc"/><stop offset="1" stop-color="#2d9e88"/>
-          </linearGradient>
-          <radialGradient id="shadow"><stop stop-color="#107762" stop-opacity=".27"/><stop offset="1" stop-color="#107762" stop-opacity="0"/></radialGradient>
-          <linearGradient id="light"><stop stop-color="#72ffd6" stop-opacity="0"/><stop offset=".5" stop-color="#d5ffef"/><stop offset="1" stop-color="#72ffd6" stop-opacity="0"/></linearGradient>
-        </defs>
-        <g stroke="#66bca4" stroke-width=".9">
-          <circle cx="210" cy="153" r="142" opacity=".3"/>
-          <circle cx="210" cy="153" r="124" stroke-dasharray="3 6" opacity=".62"/>
-          <circle cx="210" cy="153" r="106" opacity=".4"/>
-          <path d="M11 153h398M210 0v308" stroke-dasharray="2 5" opacity=".58"/>
-          <path d="M90 64h27l25 25m179 131h-23l-27-27M73 215h32l35-35m218-89h-43l-37 37"/>
-          <g fill="#f4fffa" stroke-width="2"><circle cx="90" cy="64" r="4"/><circle cx="321" cy="220" r="4"/><circle cx="73" cy="215" r="4"/><circle cx="358" cy="91" r="4"/></g>
-        </g>
-        <ellipse cx="210" cy="275" rx="96" ry="12" fill="url(#shadow)"/>
-        <path d="m210 47 91 34v60q-1 73-91 119-90-46-91-119V81Z" fill="url(#edge)" stroke="#8ad7c0" stroke-width="2"/>
-        <path d="m210 52 86 33v56q0 70-86 112-86-42-86-112V85Z" fill="url(#shield)"/>
-        <path d="m210 64 75 29v48q0 62-75 100-75-38-75-100V93Z" stroke="#b4ffde" stroke-opacity=".7"/>
-        <path d="M210 52v201q-86-42-86-112V85Z" fill="#68e0b6" opacity=".16"/>
-        <path d="m171 146 27 27 54-58" stroke="#ecfff6" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-        <rect x="56" y="186" width="308" height="2" fill="url(#light)"/>
-        <g fill="#069476"><circle cx="87" cy="153" r="3"/><circle cx="292" cy="37" r="4"/><circle cx="335" cy="153" r="3"/></g>
-      </svg>
-    </section>
-    <section class="policy">
-      <div class="policy-head">
-        <label>신규 게시자 차단 기준 <input id="days" type="number" min="1" max="36500" value="30" required> 일 미만</label>
-        <label><input type="checkbox" id="online"> 로컬 폴더 검사에서도 GitHub 게시자 확인</label>
-      </div>
-      <p>링크 검사는 GitHub에서 공개 파일을 읽습니다. 로컬 파일은 업로드하지 않습니다.</p>
-      <div id="account" hidden>
-        <label>설치한 저장소 <input id="repo" type="text" placeholder="GitHub 링크 또는 owner/repository" autocomplete="off" spellcheck="false"></label>
-        <p>직접 입력할 때는 스킬 하나만 선택하세요. 빈칸이면 공식본과 일치하는 스킬만 자동 조회합니다. 조회 실패 시 승인을 보류합니다.</p>
+        <img class="art" src="scanner.svg" width="520" height="440" alt="">
       </div>
     </section>
-    <div id="progress" hidden><div class="row"><span id="status" role="status"></span><button id="cancel" hidden>검사 중단</button></div><progress></progress></div>
-    <p role="alert" id="error" hidden></p>
-    <section id="results" hidden aria-labelledby="result-title">
+    <div class="wrap">
+      <div id="progress" hidden><div class="row"><span id="status" role="status"></span><button id="cancel" hidden>검사 중단</button></div><progress aria-label="검사 진행률"></progress></div>
+      <p role="alert" id="error" hidden></p>
+      <section id="results" hidden aria-labelledby="result-title">
+        <div class="row">
+          <h2 id="result-title" tabindex="-1">검사 결과</h2>
+          <button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>JSON 저장</button>
+        </div>
+        <p id="summary"></p>
+        <p id="remote-source" hidden></p>
+        <div id="filters" role="group" aria-label="검사 결과 필터"></div>
+        <div id="list"></div>
+      </section>
+      <section id="intro" aria-labelledby="checks-title">
+        <div class="row">
+          <h2 id="checks-title">검사 항목</h2>
+          <button id="show-guide" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/></svg>
+            검사 기준과 한계
+          </button>
+        </div>
+        <div class="checks">
+          <article>
+            <svg viewBox="0 0 36 36" aria-hidden="true"><path class="tint" d="m18 2 5 3 6 .5 1 6 3 5.5-3 6-1 5-6 1-5 4-5-4-6-1-1-5-3-6 3-5.5 1-6 6-.5Z"/><path d="m12 17 4 4 8-9"/></svg>
+            <h3>공식 배포본 비교</h3>
+            <p>OpenAI와 Anthropic의 공식 배포본 <b id="count"></b>와 파일별 지문을 대조합니다.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tint" cx="15" cy="15" r="11.5"/><path d="m23.5 23.5 9 9M15 9v7m0 4.5v.25"/></svg>
+            <h3>사칭 스킬 식별</h3>
+            <p>공식·인기 스킬과 비슷한 이름이나 눈에 잘 띄지 않는 철자 차이를 찾습니다.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 36 36" aria-hidden="true"><rect class="tint" x="2" y="5" width="32" height="26" rx="5"/><path d="m12 14-4 4 4 4m12-8 4 4-4 4m-4-10-4 12"/></svg>
+            <h3>위험 동작 탐지</h3>
+            <p>숨겨진 지시와 설명에 없는 동작을 찾고 민감한 정보의 전송 경로를 추적합니다.</p>
+          </article>
+        </div>
+      </section>
+    </div>
+    <dialog id="guide" aria-labelledby="guide-title">
       <div class="row">
-        <h2 id="result-title" tabindex="-1">검사 결과</h2>
-        <button id="save">JSON 저장</button>
+        <h2 id="guide-title">검사 기준과 한계</h2>
+        <button id="close-guide" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
-      <p id="summary"></p>
-      <p id="remote-source" hidden></p>
-      <div id="filters"></div>
-      <div id="list"></div>
-    </section>
-    <section id="intro">
-      <h2>검사 항목</h2>
-      <div class="checks">
-        <article>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 2 4 .5.5 4 2 3.5-2 3.5-.5 4-4 .5-3 2-3-2-4-.5-.5-4-2-3.5 2-3.5.5-4L9 4Z"/><path d="m8 12 3 3 5-6"/></svg>
-          <h3>공식 배포본 비교</h3>
-          <p>OpenAI와 Anthropic의 배포본 <b id="count"></b>와 파일별 SHA-256 지문을 대조합니다.</p>
-        </article>
-        <article>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M8 11h5"/></svg>
-          <h3>사칭 의심 신호</h3>
-          <p>공식·인기 스킬과 비슷한 철자, 다른 문자로 위장한 이름과 파일 변경을 찾습니다.</p>
-        </article>
-        <article>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
-          <h3>위험 동작 탐지</h3>
-          <p>설명에 없는 동작과 숨김 지시를 찾고, 민감 정보가 외부 통신에 쓰이는지 추적합니다.</p>
-        </article>
-      </div>
-    </section>
-    <details class="help">
-      <summary>검사 기준과 한계</summary>
-      <p>GitHub 링크에서는 지정한 커밋의 SKILL.md가 있는 폴더와 그 하위 파일을 검사합니다. 외부 저장소에 공식본과 같은 파일이 있어도 실제 저장소는 외부로 표시합니다.</p>
-      <p>브라우저가 전달한 파일만 이 기기에서 읽습니다. 선택한 파일은 업로드하지 않습니다. 숨김 파일, 링크, 접근 제한 경로가 누락될 수 있습니다. 격리 실행과 업데이트 감시는 CLI에서 지원합니다.</p>
-      <p>계정 연령은 저장소 소유자를 기준으로 합니다. 직접 입력한 저장소와 실제 설치 경로가 같은지는 별도로 확인하세요. 차단은 검사 승인 거부이며 운영체제의 실행 권한을 바꾸지 않습니다.</p>
-      <p>개인 제작 여부는 파일만으로 확정할 수 없습니다. 출처 미확인에는 개인·외부 제작 스킬과 목록에 없는 버전이 포함됩니다. 공식본도 동일한 규칙으로 검사합니다.</p>
+      <h3>검사 범위</h3>
+      <p>GitHub 링크에서는 고정된 커밋에서 SKILL.md가 있는 폴더와 하위 파일을 검사합니다. 외부 저장소에 공식본과 같은 파일이 있어도 실제 저장소는 외부로 표시합니다.</p>
+      <p>로컬 검사는 브라우저가 전달한 파일만 읽습니다. 숨김 파일, 링크, 접근 제한 경로가 누락될 수 있습니다. 격리 실행과 업데이트 감시는 CLI에서 지원합니다.</p>
+      <h3>출처와 게시자</h3>
+      <p>계정 연령은 저장소 소유자를 기준으로 합니다. 직접 입력한 저장소와 실제 설치 출처가 같은지 확인하세요. 차단은 검사 승인 거부이며 운영체제의 실행 권한을 바꾸지 않습니다.</p>
+      <p>출처 미확인에는 개인·외부 제작 스킬과 미등록 버전이 포함됩니다. 공식본도 동일한 규칙으로 검사합니다.</p>
+      <h3>검사 한도</h3>
       <p>최대 5,000개, 개별 4 MiB, 총 64 MiB입니다. 압축 파일 내부와 바이너리 동작은 분석하지 않습니다. 검사 결과는 안전을 보장하지 않습니다.</p>
+      <h3>비교에 사용한 공식 버전</h3>
       <div id="sources"></div>
-    </details>
+    </dialog>
   </main>
-  <footer class="wrap">Skill Guard v0.2.0 <span>이 화면에서는 선택한 파일을 실행하거나 수정하지 않습니다.</span></footer>
+  <footer>
+    <div class="wrap row">
+      <span><svg aria-hidden="true"><use href="#lock"/></svg>선택한 로컬 파일은 이 기기에서만 검사하며 서버로 전송하지 않습니다.</span>
+      <button id="result-guide" aria-haspopup="dialog" hidden>검사 기준과 한계</button>
+      <span class="version">Skill Guard v0.2.0</span>
+    </div>
+  </footer>
 </body>
 </html>

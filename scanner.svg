@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="edge"><stop stop-color="#a6c4ff"/><stop offset=".37" stop-color="#628bfb"/><stop offset=".5" stop-color="#4772ec"/><stop offset=".51" stop-color="#3154cc"/><stop offset="1" stop-color="#7ea4ff"/></linearGradient>
+    <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#dceaff"/><stop offset="1" stop-color="#a1c0ff"/></linearGradient>
+    <linearGradient id="paper" x2=".9" y2="1"><stop stop-color="white"/><stop offset=".6" stop-color="#f6faff"/><stop offset="1" stop-color="#ccdcff"/></linearGradient>
+    <linearGradient id="fold" x2=".65" y2="1"><stop stop-color="#d6e4ff"/><stop offset="1" stop-color="#8dadff"/></linearGradient>
+    <linearGradient id="blue" x1=".1" y1=".1" x2=".85" y2=".9"><stop stop-color="#769fff"/><stop offset=".35" stop-color="#406eff"/><stop offset=".74" stop-color="#1945ed"/><stop offset="1" stop-color="#1035bd"/></linearGradient>
+    <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#79d7ff" stop-opacity="0"/><stop offset="1" stop-color="#47c4ff" stop-opacity=".78"/></linearGradient>
+    <linearGradient id="scan" x2=".1" y2="1"><stop stop-color="#b5e6ff" stop-opacity=".06"/><stop offset=".7" stop-color="#7cb6ff" stop-opacity=".42"/><stop offset="1" stop-color="#3d82fa" stop-opacity=".55"/></linearGradient>
+    <filter id="blur" x="-40%" y="-60%" width="180%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
+    <filter id="glow" x="-50%" y="-160%" width="200%" height="420%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <path id="plane" d="m57 288 189-94q14-7 28 0l189 94q17 9 0 18l-189 94q-14 7-28 0L57 306q-17-9 0-18Z"/>
+    <path id="file" d="M0 15Q0 0 15 0h105l47 47v153q0 15-15 15H15q-15 0-15-15Z"/>
+    <path id="guard" d="M64 0C81 13 100 20 128 22v44c0 45-26 75-64 96C26 141 0 111 0 66V22C28 20 47 13 64 0Z"/>
+    <g id="point"><circle r="6" fill="#ecf4ff" stroke="#6e97ff"/><circle r="2.4" fill="#3764ff"/></g>
+    <path id="plus" d="M-5 0H5M0-5V5" stroke="#6d93fa" stroke-width="1.8"/>
+    <pattern id="grid" width="48" height="24" patternUnits="userSpaceOnUse"><path d="m0 0 48 24M48 0 0 24" stroke="#618bff" stroke-width=".75"/></pattern>
+  </defs>
+  <!-- Circuit traces on the work surface -->
+  <g stroke="#96b5ff" stroke-width="1.15">
+    <path d="m12 237 78-39 88 44m86 4 142-71 53 26 47-24M82 370l78-39m172 25 77 39 81-40M250 123l122-61 50 25" stroke-dasharray="4 5"/>
+    <path d="m26 331 55-27m257-67 77-38 58 29 41-21M75 126l35-18 82 41M331 364l56 28" opacity=".8"/>
+  </g>
+  <use href="#point" x="75" y="126"/><use href="#point" x="473" y="228"/><use href="#point" x="82" y="370"/>
+  <use href="#point" x="422" y="87"/><use href="#point" x="409" y="395"/>
+  <use href="#plus" x="99" y="66"/><use href="#plus" x="461" y="140"/><use href="#plus" x="494" y="311"/><use href="#plus" x="34" y="198"/>
+  <!-- Layered scanner bed -->
+  <use href="#plane" y="24" fill="#4d74db" opacity=".28" filter="url(#blur)"/>
+  <path d="M48.5 297v15q0 5 8.5 9l189 94q14 7 28 0l189-94q8.5-4 8.5-9v-15Z" fill="url(#edge)" stroke="#4976ef"/>
+  <use href="#plane" fill="url(#glass)" stroke="#729cff" stroke-width="1.4"/>
+  <path d="m63 315 176 88m41 0 178-89" stroke="#d8eeff" opacity=".85"/>
+  <path d="m84 320 42 21m7 3 6 3" stroke="#f7ffff" stroke-width="3"/>
+  <path d="m403 346 32-16m6-3 7-3" stroke="#93f8ff" stroke-width="3"/>
+  <use href="#plane" y="-12" fill="#345eff" opacity=".45"/>
+  <use href="#plane" y="-19" fill="#d6e6ff" stroke="#7b9ff7" stroke-width="1.2"/>
+  <use href="#plane" y="-24" fill="url(#paper)" stroke="#9abbfe" stroke-width="1.5"/>
+  <use href="#plane" y="-24" fill="url(#grid)" opacity=".19"/>
+  <path d="m88 273 172-86 172 86-172 86Z" stroke="#719cff" stroke-dasharray="3 5"/>
+  <path d="m77 273 18-9m-18 9 18 9m148 70 17 9 17-9m148-88 18 9-18 9" stroke="#3b67ef" stroke-width="2.5"/>
+  <path d="m117 261 176 83 100-51-162-76Z" fill="#3f70ed" filter="url(#blur)" opacity=".38"/>
+  <!-- Rear half of the optical plane -->
+  <g stroke="#739ffe" stroke-dasharray="3 5"><path d="M49 220v77m422-77v77M260 324v78"/></g>
+  <use href="#plane" y="-77" fill="#a1ceff" fill-opacity=".18" stroke="#8cbcff" stroke-width="1.2"/>
+  <!-- White folded source document -->
+  <g transform="translate(132 39) skewY(26)">
+    <use href="#file" x="18" y="-17" fill="url(#fold)" stroke="#7b9ff9" stroke-width="1.5"/>
+    <path d="M120 0l18-17 47 47-18 17m0 153 18-17" fill="#96b4ff" stroke="#6c90f6"/>
+    <use href="#file" x="8" y="-8" fill="url(#paper)" stroke="#648ef1"/>
+    <use href="#file" fill="url(#paper)" stroke="#729bfc" stroke-width="1.7"/>
+    <path d="M120 0v36q0 11 11 11h36Z" fill="url(#fold)" stroke="#7ca0ff" stroke-width="1.4"/>
+    <path d="m55 57-21 21 21 21m49-42 21 21-21 21M89 48 70 108" stroke="url(#blue)" stroke-width="9"/>
+    <path d="M28 138h104M28 160h72M28 181h37" stroke="#a6c2fc" stroke-width="8"/>
+    <path d="M117 160h20m-54 21h30" stroke="#648fff" stroke-width="8"/>
+    <path d="M1 80h165v69H1Z" fill="url(#beam)"/>
+    <path d="M2 151h161v49q0 12-12 12H15q-13 0-13-12Z" fill="#5298ff" opacity=".2"/>
+  </g>
+  <path d="M57 211l56-28 188 92 86-43 76-21q17 9 0 18l-189 94q-14 7-28 0L57 229q-17-9 0-18Z" fill="url(#scan)"/>
+  <path d="M57 229l189 94q14 7 28 0l189-94" stroke="#5f9bff" stroke-width="4"/>
+  <path d="M57 228l189 94q14 7 28 0l189-94" stroke="#d8fcff" stroke-width="2"/>
+  <path d="m105 174 216 105" stroke="#15b6ff" stroke-width="12" filter="url(#glow)"/>
+  <path d="m105 174 216 105" stroke="#f8ffff" stroke-width="4"/>
+  <circle cx="133" cy="187.5" r="7" fill="white" filter="url(#glow)"/>
+  <circle cx="133" cy="187.5" r="3.6" fill="white"/>
+  <!-- Shield with a raised rim and check -->
+  <g transform="translate(281 213) skewY(-23)">
+    <use href="#guard" x="-11" y="-12" fill="#7aa5ff" stroke="#5783fb" stroke-width="2"/>
+    <path d="M-11 10 0 22v44c0 45 26 75 64 96l-11-12C16 130-11 99-11 54Z" fill="url(#blue)"/>
+    <use href="#guard" fill="url(#blue)" stroke="#1d4bdf" stroke-width="1.7"/>
+    <path d="M64 1v159C26 140 1 111 1 66V23Q37 21 64 1" fill="white" opacity=".12"/>
+    <use href="#guard" transform="translate(8 10) scale(.875)" stroke="#accaff" stroke-width="1.6"/>
+    <path d="m34 76 20 21 39-45" stroke="#1845cd" stroke-width="13"/>
+    <path d="m34 73 20 21 39-45" stroke="white" stroke-width="12"/>
+  </g>
+</svg>
