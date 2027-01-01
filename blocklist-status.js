@@ -65,10 +65,20 @@ const BlocklistStatus = (() => {
     el('list-total').textContent = total.toLocaleString('ko-KR') + '건';
     el('list-time').textContent = formatTime(SkillThreatData.updatedAt);
     if (SkillThreatData.updatedAt) el('list-time').dateTime = SkillThreatData.updatedAt;
-    el('list-toggle').addEventListener('click', () => {
-      const panel = el('list-breakdown');
-      panel.hidden = !panel.hidden;
-      el('list-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+    const toggles = document.querySelectorAll('.directory-toggle');
+    function showDirectory(active) {
+      for (const toggle of toggles) {
+        el(toggle.getAttribute('aria-controls')).hidden = toggle !== active;
+        toggle.setAttribute('aria-expanded', String(toggle === active));
+      }
+      if (active) el('blocklist').scrollIntoView({ block: 'start' });
+    }
+    for (const toggle of toggles) {
+      toggle.addEventListener('click', () => showDirectory(toggle.getAttribute('aria-expanded') === 'true' ? null : toggle));
+    }
+    el('official-shortcut').addEventListener('click', () => {
+      showDirectory(el('official-toggle'));
+      el('official-search').focus({ preventScroll: true });
     });
 
     const button = el('health-refresh');
