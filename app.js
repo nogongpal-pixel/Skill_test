@@ -61,7 +61,8 @@ function display(value) {
 $('count').textContent = sources.reduce((sum, source) => sum + source.count, 0) + '개';
 const counts = SkillThreats.counts;
 $('threat-count').textContent = 'JFrog 저장소 ' + counts.repos + '개와 호스트 ' + counts.hosts
-  + '개, buruviqis88 계정 전체, Snyk가 확인한 악성 스킬 ' + counts.versions + '개의 커밋과 경로를 대조합니다.';
+  + '개, buruviqis88 계정 전체, Snyk가 확인한 악성 스킬의 커밋·경로 ' + counts.versions
+  + '건과 문서 지문 ' + counts.fingerprints + '개를 대조합니다.';
 for (const source of sources) {
   $('sources').append(element('div', source.repo + ' · ' + source.count + '개 · ' + source.revision));
 }

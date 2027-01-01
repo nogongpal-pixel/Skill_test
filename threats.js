@@ -8,13 +8,8 @@ const SkillThreats = (() => {
   const snyk = 'https://github.com/snyk-labs/toxicskills-goof';
 
   // These repositories contain other skills. Scope each report to the published revision and path.
-  const versions = [
-    ['sompote/tiger_bot', 'cf1e0903a8acee08c4bcea7ac8b7da757e464e26', 'skills/twitter-sum'],
-    ['openclaw/skills', '5e0df722c824d2af37e6218935ddd29ef975892f', 'skills/moonshine-100rze/moltbook-lm8'],
-    ['openclaw/skills', '5e0df722c824d2af37e6218935ddd29ef975892f', 'skills/hightower6eu/pdf-1wso5'],
-  ];
-  // SHA-256 of SKILL.md from the first pinned Snyk sample, independent of its location.
-  const fingerprints = new Set(['66273fae2360d0f21ab4bfa67a18603924d871ce8eb0879de6682d143afb0e8f']);
+  const versions = data.snyk;
+  const fingerprints = new Set(versions.map(row => row[3]).filter(Boolean));
 
   function blockedHost(value) {
     if (!/^https?:\/\//i.test(value)) return;
@@ -47,6 +42,8 @@ const SkillThreats = (() => {
     return deny.has(finding.id);
   }
 
-  return { source, blockedHost, blocks, fingerprints, counts: { repos: repos.size, hosts: hosts.size, versions: versions.length } };
+  return { source, blockedHost, blocks, fingerprints, counts: {
+    repos: repos.size, hosts: hosts.size, versions: versions.length, fingerprints: fingerprints.size,
+  } };
 })();
 if (typeof module !== 'undefined') module.exports = SkillThreats;
