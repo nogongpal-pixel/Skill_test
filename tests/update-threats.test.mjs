@@ -22,7 +22,7 @@ const repoCsv = 'repo,skill,helper_sha256_prefix,repo_status\nteam/notes-kit,doc
 
 function update({ hosts = hostCsv(), repos = repoCsv, status = 200, readme = listed, body = document,
   fileStatus = 200, metrics, snyk = previous.snyk } = {}) {
-  return refresh({ previous: { ...previous, snyk }, metrics, request: async (url, options) => {
+  return refresh({ previous: { ...previous, snyk }, metrics, now: new Date('2027-01-01T00:00:00Z'), request: async (url, options) => {
     assert.equal(options.redirect, 'error');
     assert.equal(options.credentials, 'omit');
     if (url === 'https://raw.githubusercontent.com/snyk-labs/toxicskills-goof/main/README.md') return new Response(readme);
@@ -99,6 +99,7 @@ test('additions and small removals produce a deterministic data-only snapshot', 
   const hosts = hostCsv([...previous.hosts.slice(1), 'added.example.test']);
   const repos = repoCsv + '\nTEAM/Added,skill,,ok';
   const snapshot = await update({ hosts, repos });
+  assert.ok(snapshot.includes('updatedAt: "2027-01-01T00:00:00.000Z"'));
   assert.equal(snapshot, await update({ hosts, repos }));
   assert.match(snapshot, /"added\.example\.test",/);
   assert.doesNotMatch(snapshot, /"a\.example\.test"/);

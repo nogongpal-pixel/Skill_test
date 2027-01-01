@@ -8,11 +8,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Skill Guard · 스킬 보안 검사</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%23254ce4' d='M18 1 34 7v11q0 12-16 21Q2 30 2 18V7Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='4' d='m10 19 5.5 5.5L27 13'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="catalog.js"></script>
   <script defer src="review.js"></script>
-  <script defer src="threat-data.js?v=4"></script>
-  <script defer src="threats.js?v=4"></script>
+  <script defer src="threat-data.js?v=5"></script>
+  <script defer src="threats.js?v=5"></script>
+  <script defer src="blocklist-status.js"></script>
   <script defer src="publisher.js?v=3"></script>
   <script defer src="rules.js?v=4"></script>
   <script defer src="scanner.js?v=3"></script>
@@ -105,6 +106,44 @@
         <p id="remote-source" hidden></p>
         <div id="filters" role="group" aria-label="검사 결과 필터"></div>
         <div id="list"></div>
+      </section>
+      <section id="blocklist" aria-label="악성 스킬 차단 목록 현황">
+        <div class="list-overview">
+          <button id="list-toggle" aria-expanded="false" aria-controls="list-breakdown">
+            <svg class="list-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <path class="tint" d="M16 2 28 7v8q0 9-12 15Q4 24 4 15V7Z"/>
+              <path d="M11 12h10m-10 5h10m-10 5h5"/>
+            </svg>
+            <span>악성 스킬 차단 목록</span>
+            <strong><span id="list-total">—</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></strong>
+          </button>
+          <div class="list-updated">
+            <span>마지막 목록 변경</span>
+            <time id="list-time">—</time>
+          </div>
+          <div class="list-health">
+            <div>자동 업데이트 <span id="health-label" role="status">확인 중</span></div>
+            <p id="health-success">매일 03:23 KST</p>
+            <button id="health-refresh" title="자동 업데이트 상태 새로고침" aria-label="자동 업데이트 상태 새로고침">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L4 8m0-5v5h5M4 14a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="health-note" hidden></p>
+        <div id="list-breakdown" hidden>
+          <dl>
+            <div><dt>저장소</dt><dd id="count-repos"></dd></div>
+            <div><dt>호스트</dt><dd id="count-hosts"></dd></div>
+            <div><dt>계정</dt><dd id="count-accounts"></dd></div>
+            <div><dt>커밋·경로</dt><dd id="count-versions"></dd></div>
+            <div><dt>문서 지문</dt><dd id="count-fingerprints"></dd></div>
+          </dl>
+          <p>현재 사용 중인 차단 기준의 합계입니다. 한 스킬이 여러 기준에 해당할 수 있습니다.</p>
+          <div class="row">
+            <span>매일 03:23 KST에 확인하며, 차단 항목이 바뀔 때만 목록 변경 시각이 갱신됩니다.</span>
+            <a href="https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml" target="_blank" rel="noopener noreferrer">실행 기록 보기 ↗</a>
+          </div>
+        </div>
       </section>
       <section id="intro" aria-labelledby="checks-title">
         <div class="row">
