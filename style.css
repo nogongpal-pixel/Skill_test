@@ -101,7 +101,7 @@ input::placeholder { color: #576b89; opacity: 1; }
 #online { width: 17px; height: 17px; margin: 0; accent-color: var(--blue); }
 
 /* Local indicator counts and the independent GitHub Actions health check. */
-#blocklist { margin: 30px 0 0; border: 1px solid #d7e2f6; border-radius: 15px; background: #f9fbff; padding: 21px 27px; font-size: 14px; color: var(--soft); }
+#blocklist { scroll-margin-top: 14px; margin: 30px 0 0; border: 1px solid #d7e2f6; border-radius: 15px; background: #f9fbff; padding: 21px 27px; font-size: 14px; color: var(--soft); }
 #results:not([hidden]) + #blocklist { margin: -20px 0 34px; }
 .list-overview { display: grid; grid-template-columns: 30% 32% 38%; align-items: center; }
 .list-overview > div { border-left: 1px solid #d9e2f3; padding-left: clamp(20px,3vw,46px); }
@@ -123,11 +123,40 @@ input::placeholder { color: #576b89; opacity: 1; }
 #health-refresh:hover { border-color: var(--blue); }
 #health-refresh svg { width: 18px; }
 #health-note, #list-breakdown { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 14px; }
-#list-breakdown dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 10px; }
-#list-breakdown dl > div { display: flex; gap: 8px; align-items: baseline; }
-#list-breakdown dd { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
 #list-breakdown .row { flex-wrap: wrap; }
 #list-breakdown a { color: var(--blue); }
+.directory-search { display: flex; gap: 10px; align-items: center; background: white; border: 1px solid #c4d2ec; border-radius: 10px; padding-inline: 14px; }
+.directory-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #345efa24; }
+#list-search { font-size: 16px; height: 46px; flex: 1; min-width: 0; padding: 0; border: 0; outline: none; color: var(--ink); }
+#list-types { display: flex; flex-wrap: wrap; margin: 14px 0; gap: 7px; }
+#list-types button { font-size: 13px; gap: 6px; min-height: 34px; border: 1px solid var(--line); padding: 4px 13px; border-radius: 18px; background: white; }
+#list-types button:hover { border-color: var(--blue); }
+#list-types button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink); }
+#list-types button span { font-variant-numeric: tabular-nums; font-weight: 500; }
+.directory-summary { color: var(--ink); margin-bottom: 9px; }
+#list-reset { font-size: 13px; color: var(--blue); }
+#list-entries { max-height: min(490px, 52vh); overflow-y: auto; border: 1px solid var(--line); border-radius: 11px; background: white; }
+#list-entries > p { padding: 30px 18px; text-align: center; }
+#list-entries details + details { border-top: 1px solid var(--line); }
+#list-entries summary { display: grid; grid-template-columns: 82px minmax(0,1fr) 15px; gap: 12px; padding: 13px 18px; align-items: center; }
+#list-entries summary::-webkit-details-marker { display: none; }
+#list-entries summary:focus-visible { outline-offset: -3px; }
+#list-entries summary:hover, #list-entries details[open] { background: var(--pale); }
+#list-entries summary::after { content: ""; width: 8px; height: 8px; transform: rotate(45deg); border: solid #7286a6; border-width: 0 2px 2px 0; }
+#list-entries details[open] summary::after { transform: rotate(225deg); }
+.entry-kind { display: grid; justify-items: start; gap: 2px; font-size: 12px; }
+.entry-kind span { font-weight: 600; background: #eaf0ff; color: #2848a0; padding: 2px 8px; border-radius: 6px; }
+.entry-kind small { font-size: 12px; padding-left: 6px; }
+.entry-main { display: grid; gap: 2px; }
+.entry-main bdi { font: 600 15px/1.45 "Segoe UI", sans-serif; color: var(--ink); letter-spacing: 0; }
+.entry-preview { font-size: 13px; }
+.entry-body { font-size: 13px; padding: 0 28px 18px 112px; }
+.entry-body code { display: block; margin-top: 4px; }
+.entry-body strong { display: block; color: var(--ink); margin-top: 11px; }
+.entry-names { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.entry-names > * { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 2px 7px; }
+#list-entries mark { color: #764503; background: #fff0ba; }
+.list-help { margin: 14px 0 3px; }
 
 /* Summary and scan reports */
 #intro, #results { padding: 44px 0 56px; }
@@ -229,7 +258,17 @@ dialog p { margin-bottom: 8px; font-size: 14px; }
   .list-overview .list-health { grid-column: auto; grid-template-columns: 1fr auto; gap: 4px; }
   #health-refresh { grid-area: 1 / 2 / 3; }
   #health-success { text-align: left; }
-  #list-breakdown dl { gap: 6px 17px; }
+  .directory-search { padding-inline: 9px; gap: 6px; }
+  .directory-search svg { width: 16px; }
+  #list-search::placeholder { font-size: 13px; }
+  #list-types { gap: 5px; }
+  #list-types button { padding: 4px 9px; font-size: 12px; gap: 4px; }
+  #list-entries summary { grid-template-columns: minmax(0,1fr) 13px; gap: 7px; padding: 12px; }
+  #list-entries summary::after { grid-area: 1 / 2; }
+  .entry-kind { display: flex; align-items: center; }
+  .entry-main { grid-column: 1 / -1; }
+  .entry-main bdi { font-size: 14px; }
+  .entry-body { padding: 0 12px 14px; }
   .wrap { width: calc(100% - 40px); }
   .bar { height: 64px; }
   .brand { font-size: 22px; gap: 7px; }
