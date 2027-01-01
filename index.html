@@ -11,11 +11,13 @@
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="catalog.js"></script>
   <script defer src="review.js"></script>
-  <script defer src="publisher.js"></script>
-  <script defer src="rules.js"></script>
-  <script defer src="scanner.js"></script>
-  <script defer src="github.js"></script>
-  <script defer src="app.js?v=2"></script>
+  <script defer src="threat-data.js?v=3"></script>
+  <script defer src="threats.js?v=3"></script>
+  <script defer src="publisher.js?v=3"></script>
+  <script defer src="rules.js?v=3"></script>
+  <script defer src="scanner.js?v=3"></script>
+  <script defer src="github.js?v=3"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -126,7 +128,7 @@
           <article>
             <svg viewBox="0 0 36 36" aria-hidden="true"><rect class="tint" x="2" y="5" width="32" height="26" rx="5"/><path d="m12 14-4 4 4 4m12-8 4 4-4 4m-4-10-4 12"/></svg>
             <h3>위험 동작 탐지</h3>
-            <p>숨겨진 지시와 설명에 없는 동작을 찾고 민감한 정보의 전송 경로를 추적합니다.</p>
+            <p>알려진 악성 출처와 숨겨진 실행 명령을 차단하고 민감한 정보의 전송 경로를 추적합니다.</p>
           </article>
         </div>
       </section>
@@ -136,6 +138,10 @@
         <h2 id="guide-title">검사 기준과 한계</h2>
         <button id="close-guide" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
+      <h3>악성 출처 및 위험 동작 차단</h3>
+      <p id="threat-count"></p>
+      <p>내장 목록에 등록된 출처는 삭제된 경우에도 파일을 받기 전에 차단합니다. 알려진 악성 문서와 지문이 같거나 디코딩한 코드를 바로 실행하는 등 위험한 구문이 발견돼도 승인을 차단합니다.</p>
+      <p>목록은 실시간으로 갱신되지 않습니다. 목록에 없는 주소를 조회할 수 없으면 검사를 통과할 수 없습니다.</p>
       <h3>검사 범위</h3>
       <p>GitHub 링크에서는 고정된 커밋에서 SKILL.md가 있는 폴더와 하위 파일을 검사합니다. 외부 저장소에 공식본과 같은 파일이 있어도 실제 저장소는 외부로 표시합니다.</p>
       <p>로컬 검사는 브라우저가 전달한 파일만 읽습니다. 숨김 파일, 링크, 접근 제한 경로가 누락될 수 있습니다. 격리 실행과 업데이트 감시는 CLI에서 지원합니다.</p>
@@ -152,7 +158,7 @@
     <div class="wrap row">
       <span><svg aria-hidden="true"><use href="#lock"/></svg>선택한 로컬 파일은 이 기기에서만 검사하며 서버로 전송하지 않습니다.</span>
       <button id="result-guide" aria-haspopup="dialog" hidden>검사 기준과 한계</button>
-      <span class="version">Skill Guard v0.2.0</span>
+      <span class="version">Skill Guard v0.3.0</span>
     </div>
   </footer>
 </body>

@@ -59,6 +59,9 @@ function display(value) {
 }
 
 $('count').textContent = sources.reduce((sum, source) => sum + source.count, 0) + '개';
+const counts = SkillThreats.counts;
+$('threat-count').textContent = 'JFrog 저장소 ' + counts.repos + '개와 호스트 ' + counts.hosts
+  + '개, buruviqis88 계정 전체, Snyk가 확인한 악성 스킬 ' + counts.versions + '개의 커밋과 경로를 대조합니다.';
 for (const source of sources) {
   $('sources').append(element('div', source.repo + ' · ' + source.count + '개 · ' + source.revision));
 }
@@ -72,7 +75,7 @@ function detail(item) {
       + '일 · 차단 기준 ' + account.minimumDays + '일 미만 · '
       + ({ github: '링크에서 확인', operator: '직접 입력', catalog: '기준 목록' })[account.basis]));
   }
-  body.append(element('p', '파일 ' + item.files + '개  ·  SHA-256 계산 ' + item.hashed + '개  ·  텍스트 검사 ' + item.inspected + '개'));
+  if (source.type !== 'denied') body.append(element('p', '파일 ' + item.files + '개  ·  SHA-256 계산 ' + item.hashed + '개  ·  텍스트 검사 ' + item.inspected + '개'));
   if (source.repo) body.append(element('p', '비교 기준  ' + source.repo + ' @ ' + source.revision.slice(0, 12) + ' / ' + source.path));
   if (source.type === 'unverified') body.append(element('p', '공식 기준 목록과 일치하는 버전을 확인하지 못했습니다.'));
   if (source.changes?.length) {
@@ -82,6 +85,7 @@ function detail(item) {
     body.append(diff);
   }
   const guidance = item.publisher?.status === 'young' ? '신규 게시자 정책으로 승인을 차단했습니다.'
+    : item.blocked ? '설치와 실행을 중단하세요. 이 스킬의 승인을 차단했습니다.'
     : item.severity === 'high' ? '사용을 보류하고 아래 동작의 목적과 범위를 확인하세요.'
     : item.incomplete ? '검사하지 못한 항목을 확인한 후 사용하세요.'
     : item.severity === 'review' ? '스킬의 용도에 필요한 동작인지 검토하세요.'
@@ -90,7 +94,7 @@ function detail(item) {
   const sorted = [...item.findings].sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high'));
   for (const f of sorted) {
     const row = element('div', undefined, 'finding');
-    row.append(element('span', levels[f.level], 'tag ' + f.level), element('span', f.message),
+    row.append(element('span', SkillThreats.blocks(f) ? '차단' : levels[f.level], 'tag ' + f.level), element('span', f.message),
       element('code', display(f.file) + (f.line ? ' · ' + f.line + '행' : '')));
     body.append(row);
   }
@@ -105,7 +109,7 @@ function card(item, open) {
     ? '공식본 미확인' : origins[item.origin.type];
   tags.append(element('span', originLabel, 'tag ' + item.origin.type));
   if (item.severity !== 'clear' || !item.incomplete) {
-    tags.append(element('span', levels[item.severity], 'tag ' + item.severity));
+    tags.append(element('span', item.blocked ? '차단' : levels[item.severity], 'tag ' + item.severity));
   }
   if (item.incomplete) tags.append(element('span', levels.incomplete, 'tag incomplete'));
   const root = item.publisher?.basis === 'github' && item.root.includes('/') ? item.root.slice(item.root.indexOf('/') + 1) : item.root;
@@ -119,7 +123,7 @@ function card(item, open) {
 }
 
 function render(report) {
-  const priority = item => ({ high: 3, review: 2, clear: 0 })[item.severity] + Number(item.incomplete) * 0.5;
+  const priority = item => item.blocked ? 5 : ({ high: 3, review: 2, clear: 0 })[item.severity] + Number(item.incomplete) * 0.5;
   const results = [...report.results].sort((a, b) => priority(b) - priority(a));
   $('intro').hidden = true;
   $('result-guide').hidden = false;
@@ -130,14 +134,15 @@ function render(report) {
   $('remote-source').hidden = !remote;
   if (remote) {
     $('remote-source').textContent = (remote.official ? '공식 저장소' : '외부 저장소') + ' · ' + remote.repo
-      + ' · 커밋 ' + remote.commit + (remote.excluded ? ' · 스킬 폴더 밖 ' + remote.excluded + '개 제외' : '');
+      + (remote.commit ? ' · 커밋 ' + remote.commit : '') + (remote.excluded ? ' · 스킬 폴더 밖 ' + remote.excluded + '개 제외' : '');
   }
-  $('summary').textContent = (report.demo ? '가상 파일로 실행한 예시입니다. ' : remote ? 'GitHub 공개 파일 기준입니다. ' : '브라우저에서 전달받은 파일 기준입니다. ')
+  $('summary').textContent = report.preflight ? '악성 출처 목록과 일치해 파일을 받기 전에 차단했습니다.'
+    : (report.demo ? '가상 파일로 실행한 예시입니다. ' : remote ? 'GitHub 공개 파일 기준입니다. ' : '브라우저에서 전달받은 파일 기준입니다. ')
     + '총 ' + report.files + '개 파일 · ' + results.length + '개 그룹'
     + (report.truncated ? ' · 파일 개수 한도를 초과해 일부만 검사했습니다.' : '');
   const filters = [
     ['전체', () => true],
-    ['신규 게시자 차단', r => r.publisher?.status === 'young'],
+    ['차단', r => r.blocked],
     ['위험 신호', r => r.severity === 'high'],
     ['검토 필요', r => r.severity === 'review'],
     ['검사 미완료', r => r.incomplete],
@@ -194,8 +199,7 @@ async function run(root, entries, demo = false, link = '') {
         progress(done, total) { progress('파일 검사 중', done, total); },
       });
       if (online) progress('GitHub 저장소 소유자와 가입일 확인 중');
-      const source = online && /^https:\/\//i.test(repo) ? GitHubSkills.parse(repo).repo : repo;
-      await Publisher.apply(report, online ? { repo: source, days, required: true } : {});
+      await Publisher.apply(report, online ? { ...GitHubSkills.source(repo), days, required: true } : {});
       lastReport = { ...report, demo, scope: demo ? 'example' : 'browser-selection' };
     }
     render(lastReport);

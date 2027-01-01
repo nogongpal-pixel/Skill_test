@@ -5,6 +5,7 @@ const SkillGuard = (() => {
   const catalog = node ? require('./catalog.js') : SKILL_CATALOG;
   const rules = node ? require('./rules.js') : SkillRules;
   const review = node ? require('./review.js') : SkillReview;
+  const threats = node ? require('./threats.js') : SkillThreats;
   const limits = { files: 5000, fileBytes: 4 * 1024 * 1024, totalBytes: 64 * 1024 * 1024, depth: 48 };
   const priorities = ['clear', 'review', 'high'];
   function sensitive(path) {
@@ -139,6 +140,9 @@ const SkillGuard = (() => {
         // Strip CR only in CRLF pairs. Keep BOMs and every other byte intact.
         hash.lf = await sha256(bytes.filter((b, i) => b !== 13 || bytes[i + 1] !== 10));
       }
+      if (threats.fingerprints.has(hash.raw) || threats.fingerprints.has(hash.lf)) {
+        flag('known-file', 'high', 'Snyk가 보고한 악성 스킬 문서의 SHA-256 지문과 일치합니다.');
+      }
       inspected++;
       if (current === 'SKILL.md') info = metadata(text);
       if (/\/SKILL\.md$/i.test(current)) flag('nested', 'review', '하위 스킬도 이 폴더에 포함해 검사했습니다.');
@@ -204,7 +208,8 @@ const SkillGuard = (() => {
       results.push(await scanGroup(root, loose, budget, progress, truncated, true));
     }
     const incomplete = truncated || results.some(r => r.incomplete);
-    const exitCode = incomplete ? 2 : Number(results.some(r => r.severity !== 'clear'));
+    for (const item of results) item.blocked = item.findings.some(threats.blocks);
+    const exitCode = results.some(r => r.blocked) ? 3 : incomplete ? 2 : Number(results.some(r => r.severity !== 'clear'));
     return { root, files: entries.length, truncated, incomplete, exitCode, results };
   }
 
@@ -212,7 +217,7 @@ const SkillGuard = (() => {
     repo, count: catalog.filter(c => c.repo === repo).length,
     revision: catalog.find(c => c.repo === repo).revision,
   }));
-  const origins = { match: '공식 배포본 일치', eol: '줄바꿈만 다름', mismatch: '공식본과 다름', lookalike: '유사 이름', unverified: '출처 미확인' };
+  const origins = { denied: '악성 출처 일치', match: '공식 배포본 일치', eol: '줄바꿈만 다름', mismatch: '공식본과 다름', lookalike: '유사 이름', unverified: '출처 미확인' };
   const levels = { clear: '위험 신호 미탐지', review: '검토 필요', high: '위험 신호', incomplete: '검사 미완료' };
   const changes = { added: '추가', changed: '변경', missing: '누락·미확인', eol: '줄바꿈' };
   return { scan, sources, limits, origins, levels, changes, popular: review.popular, sensitive };
