@@ -14,6 +14,17 @@ const official = source('catalog');
 const blocked = source('threat-data');
 const sha = 'f'.repeat(40);
 
+test('the website links directly to each desktop package for the displayed version', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const downloads = html.match(/<section id="downloads"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(downloads);
+  const version = downloads.match(/v(\d+\.\d+\.\d+) · x64/)?.[1];
+  assert.ok(version);
+  const base = 'https://github.com/nogongpal-pixel/Skill_test/releases/download/v' + version + '/Skill-Guard-' + version + '-';
+  const links = Array.from(downloads.matchAll(/<a href="([^"]+)" download/g), match => match[1]);
+  assert.deepEqual(links, ['win-x64.exe', 'linux-x64.deb', 'linux-x64.tar.gz'].map(name => base + name));
+});
+
 test('staging rejects links before modifying existing files and recovers in a clean directory', t => {
   const dir = mkdtempSync(join(tmpdir(), 'guard-stage-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -31,7 +42,9 @@ test('staging rejects links before modifying existing files and recovers in a cl
   assert.throws(() => prepare(alias), /output directory/);
   prepare(out);
   assert.equal(readFileSync(join(out, 'app.js'), 'utf8'), source('app').replaceAll('\r\n', '\n'));
-  assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes('src="updates.js"'));
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(html.includes('src="updates.js"'));
+  assert.ok(!html.includes('/releases/download/'));
 });
 
 test('desktop uses data only and pins both lists to the same Pages commit', async () => {

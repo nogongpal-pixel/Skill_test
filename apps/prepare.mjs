@@ -8,6 +8,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..');
 const read = name => readFileSync(join(root, name), 'utf8').replaceAll('\r\n', '\n');
 const html = read('index.html')
+  .replace(/      <section id="downloads"[^>]*>[\s\S]*?<\/section>\n/, '')
   .replace(/<script defer src="catalog\.js[^"]*"><\/script>/, '<script defer src="bundled.js"></script>\n  <script defer src="updates.js"></script>')
   .replace(/  <script defer src="threat-data\.js[^"]*"><\/script>\n/, '')
   .replace('</head>', '  <link rel="stylesheet" href="native.css">\n</head>')
