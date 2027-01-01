@@ -27,15 +27,18 @@ const GitHubSkills = (() => {
           || !path.every(safePart)) throw Error(badLink);
       if (kind === 'blob' && path.pop() !== 'SKILL.md') throw Error(badLink);
     }
-    return { repo, ref, path: path.join('/') };
+    const target = { repo, ref, path: path.join('/') };
+    if (kind === 'blob') target.file = 'SKILL.md';
+    return target;
   }
 
   // Listed non-GitHub URLs are matched locally, never fetched. Strip all URL credentials and queries.
   function source(input) {
     if (!input) return {};
-    const host = threats.blockedHost(input.trim());
+    const text = input.trim();
+    const host = threats.blockedHost(text);
     if (host) return { host };
-    return /^https?:\/\//i.test(input.trim()) ? parse(input) : { repo: input };
+    return /^https?:\/\//i.test(text) ? parse(text) : { repo: text.replace(/\/$/, '').replace(/\.git$/i, '') };
   }
 
   function denied({ repo, host, path, ref }, finding) {
@@ -56,10 +59,12 @@ const GitHubSkills = (() => {
   }
 
   async function api(path, request, signal) {
+    signal?.throwIfAborted();
     let response;
     try {
       response = await request('https://api.github.com/repos/' + path, options(signal));
     } catch {
+      signal?.throwIfAborted();
       throw Error('GitHub에 연결하지 못했습니다. 네트워크 연결을 확인하세요.');
     }
     if ([403, 429].includes(response.status)) throw Error('GitHub 요청 한도 또는 접근 제한으로 검사를 중단했습니다. 잠시 후 다시 시도하세요.');
@@ -99,9 +104,12 @@ const GitHubSkills = (() => {
     return data;
   }
 
-  function select(tree, path) {
+  function select(tree, { path, file }) {
     const prefix = path ? path + '/' : '';
     const files = tree.filter(file => file.type !== 'tree' && file.path.startsWith(prefix));
+    if (file && !files.some(entry => entry.type === 'blob' && entry.path === prefix + file)) {
+      throw Error('지정한 경로에 SKILL.md가 없습니다.');
+    }
     const roots = new Set(files.filter(f => f.path === 'SKILL.md' || f.path.endsWith('/SKILL.md'))
       .map(f => f.path.slice(0, -8)));
     if (!roots.size) throw Error('이 경로에 SKILL.md가 없습니다. 저장소나 스킬 폴더 링크를 확인하세요.');
@@ -115,10 +123,12 @@ const GitHubSkills = (() => {
       return false;
     });
     if (selected.length > guard.limits.files) throw Error('파일 5,000개를 초과했습니다. 개별 스킬 폴더 링크로 검사하세요.');
+    if (selected.some(file => !file.path.split('/').every(safePart))) throw Error('검사할 수 없는 파일 경로가 있습니다.');
     return { selected, excluded: files.length - selected.length };
   }
 
   async function scan(link, { days = policy.defaultDays, progress, signal, request = globalThis.fetch } = {}) {
+    signal?.throwIfAborted();
     if (!Number.isInteger(days) || days < 1 || days > 36500) throw Error('차단 기준 일수를 확인하세요.');
     const host = threats.blockedHost(link.trim());
     const target = host ? { host } : parse(link);
@@ -129,7 +139,8 @@ const GitHubSkills = (() => {
     const list = await api(repo + '/commits?per_page=1' + (ref ? '&sha=' + encodeURIComponent(ref) : ''), request, signal);
     const commit = list[0]?.sha;
     const treeId = list[0]?.commit?.tree?.sha;
-    if (!sha.test(commit) || !sha.test(treeId) || (ref && sha.test(ref) && ref !== commit)) {
+    const pin = ref?.toLowerCase();
+    if (!sha.test(commit) || !sha.test(treeId) || (sha.test(pin) && pin !== commit)) {
       throw Error('커밋을 확인하지 못했습니다.');
     }
     // Branch names and abbreviated revisions must be checked again after resolution.
@@ -141,8 +152,21 @@ const GitHubSkills = (() => {
     if (manifest.sha !== treeId || manifest.truncated !== false || !Array.isArray(manifest.tree)) {
       throw Error('GitHub 파일 목록이 불완전해 검사를 중단했습니다.');
     }
-    const { selected, excluded } = select(manifest.tree, path);
+    const { selected, excluded } = select(manifest.tree, target);
     const root = repo.split('/')[1];
+    const entries = await downloadEntries(selected, { repo, root, commit, request, signal, progress });
+    const report = await guard.scan(root, entries, {
+      signal,
+      progress(done, total) { progress?.('스킬 검사 중', done, total); },
+    });
+    const official = guard.sources.some(source => source.repo === repo.toLowerCase());
+    report.scope = 'github';
+    report.github = { repo, commit, path, official, excluded };
+    progress?.('저장소 소유자와 계정 생성일 확인 중');
+    return policy.apply(report, { days, required: true, signal }, request);
+  }
+
+  async function downloadEntries(selected, { repo, root, commit, request, signal, progress }) {
     const entries = [];
     let remaining = guard.limits.totalBytes;
     let completed = 0;
@@ -150,7 +174,6 @@ const GitHubSkills = (() => {
     for (let i = 0; i < selected.length; i += 6) {
       signal?.throwIfAborted();
       await Promise.all(selected.slice(i, i + 6).map(async file => {
-        if (!file.path.split('/').every(safePart)) throw Error('검사할 수 없는 파일 경로가 있습니다.');
         const entry = { path: root + '/' + file.path, size: file.size };
         entries.push(entry);
         if (file.type !== 'blob' || !['100644', '100755'].includes(file.mode) || !sha.test(file.sha)
@@ -166,6 +189,7 @@ const GitHubSkills = (() => {
             const data = await blob(repo, commit, file, request, signal);
             entry.read = () => data;
           } catch {
+            signal?.throwIfAborted();
             entry.error = 'GitHub 파일을 받지 못했거나 커밋의 파일 내용과 일치하지 않습니다.';
           }
         }
@@ -173,14 +197,7 @@ const GitHubSkills = (() => {
       }));
     }
     signal?.throwIfAborted();
-    const report = await guard.scan(root, entries, {
-      progress(done, total) { progress?.('스킬 검사 중', done, total); },
-    });
-    const official = guard.sources.some(source => source.repo === repo.toLowerCase());
-    report.scope = 'github';
-    report.github = { repo, commit, path, official, excluded };
-    progress?.('저장소 소유자와 계정 생성일 확인 중');
-    return policy.apply(report, { days, required: true }, request);
+    return entries;
   }
   return { scan, parse, source };
 })();

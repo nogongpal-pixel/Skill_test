@@ -110,7 +110,8 @@ test('similar names, sibling paths, other versions and unlisted 404s do not impl
 });
 
 test('local publisher selection preserves commit and path, blocks offline and can recover', async () => {
-  for (const source of [base + twitter, 'buruviqis88/test', 'https://' + data.hosts[0]]) {
+  for (const source of [base + twitter, 'buruviqis88/test', 'https://' + data.hosts[0],
+    '  OrbitWalrusWeb8/agent-skills-kit.git  ']) {
     const report = await publisher.apply(await scan(), github.source(source), () => assert.fail('unexpected lookup'));
     expectDenied(report, 'known-source');
   }
@@ -127,6 +128,10 @@ test('known content copied to another path survives CRLF changes and denial outr
   assert.equal(report.incomplete, true);
   assert.equal(report.exitCode, 3);
   expectDenied(await publisher.apply(report), 'known-file');
+  const archive = await scan('', [entry('data/sample.zip', value)]);
+  assert.equal(archive.incomplete, true);
+  assert.equal(archive.exitCode, 3);
+  expectDenied(await publisher.apply(archive), 'known-file');
   assert.equal((await scan('other')).exitCode, 0);
 });
 

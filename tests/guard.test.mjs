@@ -57,6 +57,20 @@ test('exact content, line endings, tampering, and recovery are distinct', async 
   assert.equal((await scan('unit-demo', files)).origin.type, 'match');
 });
 
+test('nested skill roots cannot discard a sensitive parent directory before opening a file', async () => {
+  let reads = 0;
+  const entries = ['.ssh/notes/SKILL.md', '.codex/auth.json', '.kube/config', '.pypirc'].map(path => ({
+    path: 'collection/' + path, size: 0, read() { reads++; return Buffer.alloc(0); },
+  }));
+  const report = await guard.scan('collection', entries);
+  assert.equal(reads, 0);
+  assert.equal(report.exitCode, 2);
+  assert.equal(report.results.flatMap(r => r.findings).filter(f => f.id === 'sensitive-file').length, 4);
+  const safe = await scan('notes', { 'SKILL.md': doc('notes'), '.env.example': 'example' });
+  assert.equal(safe.incomplete, false);
+  assert.equal(safe.hashed, 2);
+});
+
 test('unknown authors are not labeled malicious or official', async () => {
   const item = await scan('local-notes', { 'SKILL.md': doc('local-notes'), '.info': 'hello' });
   assert.equal(item.origin.type, 'unverified');
@@ -148,6 +162,15 @@ function fixture(t) {
   writeFileSync(join(dir, 'SKILL.md'), doc('local-notes'));
   return { parent, dir };
 }
+
+test('CLI rejects a target inside a sensitive directory before scanning and accepts a sibling', async t => {
+  const { parent, dir } = fixture(t);
+  const target = join(parent, '.ssh', 'notes');
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, 'SKILL.md'), doc('notes'));
+  assert.throws(() => scanDirectory(target), /민감한/);
+  assert.equal((await scanDirectory(dir)).exitCode, 0);
+});
 
 test('refuses junctions and hardlinks and returns to normal after removal', async t => {
   const { parent, dir } = fixture(t);

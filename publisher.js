@@ -10,22 +10,22 @@ const Publisher = (() => {
   };
 
   function decide(report) {
-    for (const item of report.results) item.blocked = item.findings.some(threats.blocks);
-    report.exitCode = report.results.some(r => r.blocked) ? 3
-      : report.incomplete ? 2 : Number(report.results.some(r => r.severity !== 'clear'));
+    threats.summarize(report);
     report.decision = report.exitCode === 3 ? 'blocked' : report.exitCode === 2 ? 'incomplete'
       : report.exitCode === 1 ? 'review' : report.results.every(r => r.publisher?.status === 'mature') ? 'eligible' : 'clear';
     return report;
   }
 
-  async function lookup(repo, days, request, now) {
+  async function lookup(repo, days, request, now, signal) {
     if (typeof repo !== 'string' || !validRepo.test(repo) || /^\.{1,2}$/.test(repo.split('/')[1])) {
       throw Error('Invalid repository');
     }
     async function get(path) {
+      signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(8000);
       const response = await request('https://api.github.com/' + path, {
         credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
-        headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000),
+        headers: { Accept: 'application/vnd.github+json' }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
       if (!response.ok || response.redirected) throw Error('Unverified');
       return response.json();
@@ -46,7 +46,8 @@ const Publisher = (() => {
 
   // Only use a repository explicitly supplied by the caller, or a complete catalog match.
   // Never follow an address from the inspected files.
-  async function apply(report, { repo, host, ref, path, days = defaultDays, required = false } = {}, request = globalThis.fetch, now = Date.now()) {
+  async function apply(report, { repo, host, ref, path, days = defaultDays, required = false, signal } = {}, request = globalThis.fetch, now = Date.now()) {
+    signal?.throwIfAborted();
     if (!Number.isInteger(days) || days < 1 || days > 36500) throw Error('계정 기준은 1~36500일 사이의 정수여야 합니다.');
     const denied = threats.source({ repo, host, ref, path });
     if (denied) {
@@ -66,8 +67,9 @@ const Publisher = (() => {
       let reason = '게시자 확인 실패. 단일 스킬에 대해 실제 설치 출처를 주인/저장소 형식으로 지정하세요.';
       if (source) {
         reason = 'GitHub 저장소와 계정의 소유자 또는 생성일을 확인하지 못했습니다.';
-        if (!cache.has(source)) cache.set(source, lookup(source, days, request, now).catch(() => null));
+        if (!cache.has(source)) cache.set(source, lookup(source, days, request, now, signal).catch(() => null));
         const account = await cache.get(source);
+        signal?.throwIfAborted();
         if (account) {
           item.publisher = { ...account, basis: remote ? 'github' : repo === undefined ? 'catalog' : 'operator' };
           if (account.status === 'young') {

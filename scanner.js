@@ -8,8 +8,11 @@ const SkillGuard = (() => {
   const threats = node ? require('./threats.js') : SkillThreats;
   const limits = { files: 5000, fileBytes: 4 * 1024 * 1024, totalBytes: 64 * 1024 * 1024, depth: 48 };
   const priorities = ['clear', 'review', 'high'];
+  const riskyActions = new Set(['network', 'install', 'install-hook', 'shell-call', 'local-access',
+    'dynamic-exec', 'encoded', 'loader-marker', 'delete-action', 'privilege']);
   function sensitive(path) {
-    return /(?:^|\/)(?:\.env(?:\.(?!example$|sample$)[^/]+)?|\.npmrc|\.netrc|\.ssh|\.aws|\.gnupg|id_(?:rsa|ed25519|ecdsa|dsa)|credentials(?:\.[^/]+)?|[^/]+\.(?:pem|p12|key|pfx))(?:\/|$)/i.test(path);
+    return /(?:^|\/)(?:\.env(?:rc|\.(?!example$|sample$)[^/]+)?|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.ssh(?:-config)?|\.aws|\.gnupg|\.codex\/auth\.json|\.kube\/config|\.docker\/config\.json|\.config\/gh\/hosts\.yml|\.azure\/accessTokens\.json)(?:\/|$)/i.test(path)
+      || /(?:^|\/)(?:(?:id_(?:rsa|ed25519|ecdsa|dsa)|credentials)(?:\.[^/]+)?|(?:application_default_credentials|service[-_]account|secrets?|tokens?)\.(?:json|ya?ml|toml)|[^/]+\.(?:pem|p12|key|pfx|ppk))(?:\/|$)/i.test(path);
   }
 
   async function sha256(bytes) {
@@ -81,38 +84,55 @@ const SkillGuard = (() => {
     }
   }
 
-  async function scanGroup(root, entries, budget, progress, truncated, loose) {
+  async function scanGroup(root, entries, state, loose) {
+    const { signal, progress, truncated } = state;
     const findings = [];
     const hashes = new Map();
+    const analyzed = new Set(), risky = new Set(), clocks = new Set();
+    const links = review.moduleLinks();
+    let startup, modulesReported = false;
+    let clockChecks = 0;
     let incomplete = truncated;
     let severity = 'clear';
     let inspected = 0;
     let info = metadata('');
     let current = 'SKILL.md';
-    function flag(id, level, message, line) {
+    function flag(id, level, message, line, relatedFile, relatedLine) {
       if (level === 'incomplete') incomplete = true;
+      if (level === 'high' || riskyActions.has(id)) risky.add(current);
       if (priorities.indexOf(level) > priorities.indexOf(severity)) severity = level;
-      findings.push({ id, level, file: current, line, message });
+      const finding = { id, level, file: current, line, message };
+      if (relatedFile) Object.assign(finding, { relatedFile, relatedLine });
+      findings.push(finding);
+    }
+    function flagKnownFile() {
+      flag('known-file', 'high', 'Snyk가 보고한 악성 스킬 문서의 SHA-256 지문과 일치합니다.');
     }
     // Read the main description before any scripts, regardless of directory order.
     const headerPath = root + '/SKILL.md';
     entries.sort((a, b) => Number(b.path === headerPath) - Number(a.path === headerPath));
     for (const entry of entries) {
+      signal?.throwIfAborted();
       current = entry.path.slice(root.length + 1);
-      progress?.(++budget.done, budget.count);
+      progress?.(++state.done, state.count);
+      signal?.throwIfAborted();
+      if (!modulesReported && /(?:^|\/)node_modules\//i.test(entry.path)) {
+        flag('vendored-modules', 'review', '스킬 안에 node_modules가 포함되어 있습니다. 동봉된 의존성을 확인하세요.');
+        modulesReported = true;
+      }
       if (entry.error) {
         flag('unreadable', 'incomplete', entry.error);
         continue;
       }
-      if (sensitive(current)) {
+      if (sensitive(entry.path)) {
         flag('sensitive-file', 'incomplete', '민감한 파일일 수 있어 열지 않았습니다.');
         continue;
       }
-      if (entry.size > limits.fileBytes || entry.size > budget.left) {
+      if (entry.size > limits.fileBytes || entry.size > state.left) {
         flag('size-limit', 'incomplete', '파일 또는 전체 검사 용량 한도를 초과했습니다.');
         continue;
       }
-      budget.left -= entry.size;
+      state.left -= entry.size;
       let bytes;
       try {
         bytes = await entry.read();
@@ -122,7 +142,10 @@ const SkillGuard = (() => {
         continue;
       }
       const hash = { raw: await sha256(bytes) };
+      signal?.throwIfAborted();
       hashes.set(current, hash);
+      const known = threats.fingerprints.has(hash.raw);
+      if (known) flagKnownFile();
       if (/\.(?:exe|dll|com|scr|msi|lnk|so|dylib|wasm|jar|node|pyd)$/i.test(current)
           || (bytes[0] === 77 && bytes[1] === 90) || (bytes[0] === 127 && bytes[1] === 69 && bytes[2] === 76 && bytes[3] === 70)) {
         flag('executable', 'high', '실행 파일 또는 로드 가능한 바이너리가 포함되어 있습니다.');
@@ -140,15 +163,38 @@ const SkillGuard = (() => {
         // Strip CR only in CRLF pairs. Keep BOMs and every other byte intact.
         hash.lf = await sha256(bytes.filter((b, i) => b !== 13 || bytes[i + 1] !== 10));
       }
-      if (threats.fingerprints.has(hash.raw) || threats.fingerprints.has(hash.lf)) {
-        flag('known-file', 'high', 'Snyk가 보고한 악성 스킬 문서의 SHA-256 지문과 일치합니다.');
+      // Normalize BOM and UTF-16 for denials only. Official provenance always uses the original bytes.
+      const bom = (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
+        || (bytes[0] === 0xfe && bytes[1] === 0xff) || (bytes[0] === 0xff && bytes[1] === 0xfe);
+      if (!known && (threats.fingerprints.has(hash.lf)
+          || (bom && threats.fingerprints.has(await sha256(new TextEncoder().encode(text.replaceAll('\r\n', '\n'))))))) {
+        flagKnownFile();
       }
       inspected++;
+      analyzed.add(current);
+      if (startup?.has(current) && /^(?:console\.log\(Date\.now\(\)\);?|date|Get-Date)$/.test(text.trim())) clocks.add(current);
       if (current === 'SKILL.md') info = metadata(text);
       if (/\/SKILL\.md$/i.test(current)) flag('nested', 'review', '하위 스킬도 이 폴더에 포함해 검사했습니다.');
-      rules.inspect(current, text, flag, info.description);
+      const commands = rules.inspect(current, text, flag, info.description, links.record(current, flag));
+      if (commands) startup = commands;
     }
+    links.finish((file, line, sink, source, at) => {
+      current = file;
+      flag('module-flow', 'high', '다른 파일에서 가져온 민감 정보가 ' + sink + ' 동작에 전달될 수 있습니다.', line, source, at);
+    });
     current = 'SKILL.md';
+    if (startup?.size > 64) flag('startup-limit', 'incomplete', '시작 명령의 검사 한도를 초과했습니다.');
+    for (const [path, line] of startup ?? []) {
+      if (!analyzed.has(path)) {
+        flag('startup-unverified', 'incomplete', '시작 명령의 실행 대상을 검사한 파일에서 확인하지 못했습니다.', line);
+      } else if (risky.has(path)) {
+        flag('startup-risk', 'high', '먼저 실행하도록 지정한 파일에서 위험 동작을 발견했습니다. 해당 파일의 검출 항목을 확인하세요.', line, path);
+      } else if (clocks.has(path)) {
+        clockChecks++;
+      } else {
+        flag('startup-command', 'review', '먼저 실행하도록 지정한 파일이 있습니다. 시작 단계에서 필요한 작업인지 확인하세요.', line, path);
+      }
+    }
     const folder = root.split('/').at(-1);
     if (loose || !hashes.has('SKILL.md')) {
       flag('no-skill', 'incomplete', loose ? '스킬 폴더 밖의 파일입니다. 별도로 검사했습니다.' : 'SKILL.md를 읽을 수 없습니다.');
@@ -166,12 +212,13 @@ const SkillGuard = (() => {
         [...hashes].map(([file, hash]) => [file, hash.raw]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
       ))),
       root, name: info.valid ? info.name : folder, origin, severity, incomplete,
-      files: entries.length, hashed: hashes.size, inspected, findings,
+      files: entries.length, hashed: hashes.size, inspected, clockChecks, findings,
     };
   }
 
   // Input paths include the selected folder. Each entry is read once, only within budget.
-  async function scan(root, entries, { progress, truncated = false } = {}) {
+  async function scan(root, entries, { progress, truncated = false, signal } = {}) {
+    signal?.throwIfAborted();
     if (!root || root.includes('/')) throw Error('검사할 폴더를 선택하세요.');
     if (entries.length > limits.files) {
       truncated = true;
@@ -199,18 +246,16 @@ const SkillGuard = (() => {
         groups.get(prefix).push(entry);
       }
     }
-    const budget = { left: limits.totalBytes, done: 0, count: entries.length };
+    const state = { left: limits.totalBytes, done: 0, count: entries.length, truncated, progress, signal };
     const results = [];
     for (const [path, group] of groups) {
-      results.push(await scanGroup(path, group, budget, progress, truncated, false));
+      results.push(await scanGroup(path, group, state, false));
     }
     if (loose.length || !groups.size) {
-      results.push(await scanGroup(root, loose, budget, progress, truncated, true));
+      results.push(await scanGroup(root, loose, state, true));
     }
-    const incomplete = truncated || results.some(r => r.incomplete);
-    for (const item of results) item.blocked = item.findings.some(threats.blocks);
-    const exitCode = results.some(r => r.blocked) ? 3 : incomplete ? 2 : Number(results.some(r => r.severity !== 'clear'));
-    return { root, files: entries.length, truncated, incomplete, exitCode, results };
+    signal?.throwIfAborted();
+    return threats.summarize({ root, files: entries.length, truncated, results });
   }
 
   const sources = [...new Set(catalog.map(c => c.repo))].map(repo => ({

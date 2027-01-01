@@ -120,3 +120,51 @@ test('URL scans refuse local-only CLI options, including publisher substitution'
     await assert.rejects(evaluate(url, options), /일회성/);
   }
 });
+
+test('a file URL must verify the requested file, not a different descendant skill', async () => {
+  const { request, log } = fixture({ 'notes/nested/SKILL.md': doc('nested') });
+  await assert.rejects(github.scan(url + '/blob/main/notes/SKILL.md', { request }), /SKILL.md/);
+  assert.equal(log.length, 2);
+  const report = await github.scan(url + '/tree/main/notes', { request });
+  assert.equal(report.files, 1);
+});
+
+test('a full revision is checked regardless of hex case', async () => {
+  const { request, log } = fixture({ 'SKILL.md': doc('my-skills') });
+  await assert.rejects(github.scan(url + '/tree/' + 'F'.repeat(40), { request }), /커밋/);
+  assert.equal(log.length, 1);
+  assert.equal((await github.scan(url + '/tree/' + commit.toUpperCase(), { request })).github.commit, commit);
+});
+
+test('cancelling during file analysis stops before processing the next file', async () => {
+  const { request, log } = fixture({ 'notes/SKILL.md': doc('notes'), 'notes/guide.md': 'Guide' });
+  const controller = new AbortController();
+  const steps = [];
+  await assert.rejects(github.scan(url, {
+    request, signal: controller.signal,
+    progress(stage, done) {
+      if (stage === '스킬 검사 중') {
+        steps.push(done);
+        controller.abort();
+      }
+    },
+  }), { name: 'AbortError' });
+  assert.deepEqual(steps, [1]);
+  assert.ok(!log.some(href => href.endsWith('/repos/team/my-skills')));
+});
+
+test('cancelling before or during a publisher check stops requests and permits a fresh scan', async () => {
+  const { request, log } = fixture({ 'notes/SKILL.md': doc('notes') });
+  const controller = new AbortController();
+  await assert.rejects(github.scan(url, { signal: AbortSignal.abort(), request }), { name: 'AbortError' });
+  assert.equal(log.length, 0);
+  await assert.rejects(github.scan(url, {
+    signal: controller.signal,
+    async request(href, init) {
+      if (href.endsWith('/repos/team/my-skills')) controller.abort();
+      return request(href, init);
+    },
+  }), { name: 'AbortError' });
+  assert.ok(!log.some(href => href.includes('/users/')));
+  assert.equal((await github.scan(url, { request })).decision, 'eligible');
+});

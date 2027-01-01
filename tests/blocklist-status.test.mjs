@@ -85,3 +85,15 @@ test('status fetch is anonymous and fails closed on refusal, redirects or bad da
   await assert.rejects(status.read(async () => Response.json({})));
   assert.equal((await status.read(request)).label, '기록 없음');
 });
+
+test('retry of an older run cannot displace the most recent scheduled slot', () => {
+  const latest = { ...run, created_at: '2027-01-02T18:24:00Z', updated_at: '2027-01-02T18:25:00Z' };
+  const retry = { ...run, run_started_at: '2027-01-02T20:50:00Z', updated_at: '2027-01-02T20:51:00Z' };
+  const checkedAt = Date.parse('2027-01-02T21:00:00Z');
+  const state = status.classify(workflow, [retry, latest], checkedAt);
+  assert.equal(state.label, '정상');
+  assert.equal(state.success, retry.updated_at);
+  assert.equal(status.classify(workflow, [retry, { ...latest, conclusion: 'failure' }], checkedAt).label, '점검 필요');
+  const running = { ...retry, status: 'in_progress', conclusion: null };
+  assert.equal(status.classify(workflow, [running, latest], checkedAt).label, '실행 중');
+});

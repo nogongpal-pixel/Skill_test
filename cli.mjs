@@ -1,5 +1,5 @@
 import { constants, lstatSync, openSync, closeSync, fstatSync, opendirSync, readSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import guard from './scanner.js';
 import publisher from './publisher.js';
@@ -45,6 +45,7 @@ export function scanDirectory(target, snapshot) {
   const base = resolve(target);
   const root = basename(base);
   if (!root) throw Error('드라이브 전체 대신 스킬 폴더를 선택하세요.');
+  if (guard.sensitive(base.split(sep).join('/'))) throw Error('민감한 폴더는 검사할 수 없습니다.');
   checkParents(base);
   if (!lstatSync(base).isDirectory()) throw Error('SKILL.md가 들어 있는 폴더를 지정하세요.');
   const entries = [];
@@ -105,6 +106,7 @@ function print(report) {
     if (incomplete) status.push(guard.levels.incomplete);
     console.log('\n' + safe(item.root) + '  |  ' + [guard.origins[origin.type], ...status].join(' · '));
     console.log('  파일 ' + item.files + '개 / 지문 비교용 해시 ' + item.hashed + '개 / 텍스트 검사 ' + item.inspected + '개');
+    if (item.clockChecks) console.log('  시작 시 시간만 확인하는 파일 ' + item.clockChecks + '개');
     if (item.publisher?.repo) {
       console.log('  게시자 ' + item.publisher.repo + ' · 계정 생성 후 ' + item.publisher.ageDays + '일');
     }
@@ -112,7 +114,8 @@ function print(report) {
     for (const change of origin.changes ?? []) console.log('  ' + guard.changes[change.kind] + '  ' + safe(change.file));
     for (const f of item.findings) {
       const location = safe(f.file) + (f.line ? ':' + f.line : '');
-      console.log('  [' + guard.levels[f.level] + '] ' + location + '  ' + f.message);
+      const related = f.relatedFile ? ' / 관련 ' + safe(f.relatedFile) + (f.relatedLine ? ':' + f.relatedLine : '') : '';
+      console.log('  [' + guard.levels[f.level] + '] ' + location + related + '  ' + f.message);
     }
   }
   if (report.sandbox) console.log('  격리 검사 · ' + report.sandbox.message);
@@ -133,13 +136,15 @@ export async function evaluate(target, options = {}, services = {}) {
     const report = await github.scan(target, { days, request: services.fetch });
     return { report, key: report.github?.commit ?? report.root };
   }
+  if (options.publisher !== undefined && !options.publisher.trim()) throw Error('게시자 저장소를 입력하세요.');
+  const verifyPublisher = !!options.gate || options.publisher !== undefined || days !== undefined;
   const snapshot = { entry: options.sandbox };
   const report = await scanDirectory(target, snapshot);
   const key = signature(report);
   if (services.previous === key) return null;
   await publisher.apply(report, {
     ...github.source(options.publisher), days,
-    required: options.gate || options['min-days'] !== undefined,
+    required: verifyPublisher,
   }, services.fetch);
 
   if (options.sandbox !== undefined) {
@@ -155,7 +160,7 @@ export async function evaluate(target, options = {}, services = {}) {
       item.findings.push({ file: 'SKILL.md', id: 'sandbox-incomplete', level: 'incomplete', message: report.sandbox.message });
     }
   }
-  if (report.exitCode === 0 && (options.sandbox || options.gate || options.publisher)) {
+  if (report.exitCode === 0 && (options.sandbox !== undefined || verifyPublisher)) {
     if (signature(await scanDirectory(target)) !== key) {
       report.incomplete = report.results[0].incomplete = true;
       report.results[0].findings.push({ id: 'changed-during-review', file: 'SKILL.md',

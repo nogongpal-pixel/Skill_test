@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, refresh, render, selectSnapshot, snapshot } from '../tools/build-catalog.mjs';
@@ -29,10 +29,12 @@ test('catalog time changes only with the effective snapshot, not successful dail
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'catalog-test-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (args, input) => execFileSync('git', args, { cwd, input, windowsHide: true }).toString().trim();
+  const git = args => execFileSync('git', args, { cwd, windowsHide: true, timeout: 20000 }).toString().trim();
   git(['init', '--quiet']);
   function put(path, data, mode = '100644') {
-    const oid = git(['hash-object', '-w', '--stdin'], data);
+    // Avoid a stalled stdin pipe on Windows. Hash the exact fixture bytes, including empty blobs.
+    writeFileSync(join(cwd, 'fixture-data'), data);
+    const oid = git(['hash-object', '-w', '--no-filters', '--', 'fixture-data']);
     git(['update-index', '--add', '--cacheinfo', mode, oid, path]);
   }
   put(root + 'SKILL.md', doc);

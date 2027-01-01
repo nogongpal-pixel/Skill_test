@@ -1,0 +1,55 @@
+{
+  "name": "skill-guard",
+  "version": "0.3.0",
+  "description": "Inspect agent skills locally and verify public GitHub sources.",
+  "main": "main.cjs",
+  "private": true,
+  "author": "nogongpal-pixel",
+  "license": "MIT",
+  "homepage": "https://github.com/nogongpal-pixel/Skill_test",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "prepareWeb": "node ../prepare.mjs",
+    "start": "pnpm run prepareWeb && electron .",
+    "package:win": "pnpm run prepareWeb && electron-builder --win nsis --x64 --publish never",
+    "package:linux": "pnpm run prepareWeb && electron-builder --linux dir --x64 --publish never && node linux.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.62.1",
+    "tar": "7.5.24"
+  },
+  "build": {
+    "appId": "io.github.nogongpalpixel.skillguard",
+    "productName": "Skill Guard",
+    "directories": {
+      "output": "../../dist/desktop"
+    },
+    "files": [
+      "main.cjs",
+      "web/**/*"
+    ],
+    "asar": true,
+    "extraResources": [
+      { "from": "../../LICENSE", "to": "LICENSE-Skill-Guard.txt" }
+    ],
+    "npmRebuild": false,
+    "artifactName": "Skill-Guard-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "icon": "../icons/guard.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "linux": {
+      "icon": "../icons/512.png",
+      "category": "Utility",
+      "maintainer": "nogongpal-pixel <nogongpal-pixel@users.noreply.github.com>",
+      "executableName": "skill-guard"
+    }
+  }
+}

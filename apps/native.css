@@ -1,0 +1,10 @@
+.app-update { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 6px 14px; margin: 20px 0 10px; color: var(--soft); font-size: 13px; }
+.app-update button { color: var(--blue); min-height: 36px; }
+.app-update + #blocklist { margin-top: 0; }
+@media (max-width: 650px) {
+  .app-update { justify-content: space-between; align-items: center; }
+  .app-update span { flex: 1; }
+  button, a { touch-action: manipulation; }
+  input { font-size: 16px; }
+  .health-refresh { width: 44px; height: 44px; }
+}

@@ -42,10 +42,11 @@ $('guide').addEventListener('click', event => {
   if (event.clientX < box.left || event.clientX > box.right
     || event.clientY < box.top || event.clientY > box.bottom) $('guide').close();
 });
-$('online').addEventListener('change', () => {
+function showMode() {
   $('account').hidden = !$('online').checked;
   $('mode').textContent = $('online').checked ? '게시자 확인 켜짐' : '기기에서 분석';
-});
+}
+$('online').addEventListener('change', showMode);
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
@@ -70,6 +71,7 @@ for (const source of sources) {
 function detail(item) {
   const body = element('div', undefined, 'detail');
   const source = item.origin;
+  if (item.clockChecks) body.append(element('p', '시작 시 시간만 확인하는 파일 ' + item.clockChecks + '개'));
   if (item.publisher?.repo) {
     const account = item.publisher;
     body.append(element('p', 'GitHub ' + account.repo + ' · 생성 후 ' + account.ageDays
@@ -95,8 +97,10 @@ function detail(item) {
   const sorted = [...item.findings].sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high'));
   for (const f of sorted) {
     const row = element('div', undefined, 'finding');
+    const location = display(f.file) + (f.line ? ' · ' + f.line + '행' : '');
+    const related = f.relatedFile ? ' / 관련 ' + display(f.relatedFile) + (f.relatedLine ? ' · ' + f.relatedLine + '행' : '') : '';
     row.append(element('span', SkillThreats.blocks(f) ? '차단' : levels[f.level], 'tag ' + f.level), element('span', f.message),
-      element('code', display(f.file) + (f.line ? ' · ' + f.line + '행' : '')));
+      element('code', location + related));
     body.append(row);
   }
   return body;
@@ -138,7 +142,7 @@ function render(report) {
       + (remote.commit ? ' · 커밋 ' + remote.commit : '') + (remote.excluded ? ' · 스킬 폴더 밖 ' + remote.excluded + '개 제외' : '');
   }
   $('summary').textContent = report.preflight ? '악성 출처 목록과 일치해 파일을 받기 전에 차단했습니다.'
-    : (report.demo ? '가상 파일로 실행한 예시입니다. ' : remote ? 'GitHub 공개 파일 기준입니다. ' : '브라우저에서 전달받은 파일 기준입니다. ')
+    : (report.demo ? '가상 파일로 실행한 예시입니다. ' : remote ? 'GitHub 공개 파일 기준입니다. ' : '선택한 로컬 파일 기준입니다. ')
     + '총 ' + report.files + '개 파일 · ' + results.length + '개 그룹'
     + (report.truncated ? ' · 파일 개수 한도를 초과해 일부만 검사했습니다.' : '');
   const filters = [
@@ -166,21 +170,25 @@ function render(report) {
   $('results').scrollIntoView({ block: 'start' });
 }
 
+const scanControls = [...tabs, ...['github-url', 'scan-link', 'online', 'repo', 'days', 'choose', 'demo'].map($)];
+function setScanning(controller, link) {
+  activeRequest = controller;
+  for (const control of scanControls) control.disabled = !!controller;
+  $('progress').hidden = !controller;
+  $('cancel').hidden = !controller || !link;
+  if (controller && link) $('mode').textContent = 'GitHub 조회 중';
+  else showMode();
+}
+
 async function run(root, entries, demo = false, link = '') {
+  if (activeRequest) return;
   const online = !demo && $('online').checked;
   const repo = $('repo').value.trim() || undefined;
   const days = $('days').valueAsNumber;
   const controller = new AbortController();
-  activeRequest = controller;
-  for (const tab of tabs) tab.disabled = true;
+  setScanning(controller, link);
   $('result-guide').hidden = true;
-  $('github-url').disabled = $('scan-link').disabled = true;
-  $('cancel').hidden = !link;
-  if (link) $('mode').textContent = 'GitHub 조회 중';
-  $('online').disabled = $('repo').disabled = $('days').disabled = true;
-  $('choose').disabled = $('demo').disabled = true;
   $('error').hidden = $('results').hidden = true;
-  $('progress').hidden = false;
   const bar = document.querySelector('progress');
   function progress(message, done, total) {
     if (total) {
@@ -208,22 +216,16 @@ async function run(root, entries, demo = false, link = '') {
     lastReport = null;
     $('intro').hidden = false;
     $('error').textContent = controller.signal.aborted ? '검사를 중단했습니다.'
-      : error.constructor === Error ? error.message : '검사를 완료하지 못했습니다. 입력과 연결 상태를 확인하세요.';
+      : error?.constructor === Error ? error.message : '검사를 완료하지 못했습니다. 입력과 연결 상태를 확인하세요.';
     $('error').hidden = false;
   } finally {
-    activeRequest = null;
-    for (const tab of tabs) tab.disabled = false;
-    $('mode').textContent = $('online').checked ? '게시자 확인 켜짐' : '기기에서 분석';
-    $('github-url').disabled = $('scan-link').disabled = false;
-    $('online').disabled = $('repo').disabled = $('days').disabled = false;
-    $('choose').disabled = $('demo').disabled = false;
-    $('progress').hidden = true;
+    setScanning(null);
   }
 }
 
 $('github-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (!activeRequest && validThreshold()) run(null, null, false, $('github-url').value.trim());
+  if (validThreshold()) run(null, null, false, $('github-url').value.trim());
 });
 $('cancel').addEventListener('click', () => activeRequest?.abort());
 

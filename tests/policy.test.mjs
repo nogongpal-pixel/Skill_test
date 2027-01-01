@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import guard from '../scanner.js';
+import catalog from '../catalog.js';
 import publisher from '../publisher.js';
 import { evaluate } from '../cli.mjs';
 import { preview } from '../sandbox.mjs';
@@ -207,6 +209,24 @@ test('mutation during preview invalidates approval', async t => {
   });
   assert.equal(report.exitCode, 2);
   assert.ok(report.results[0].findings.some(f => f.id === 'changed-during-review'));
+});
+
+test('age-only approval rechecks local bytes and an empty publisher cannot disable verification', async t => {
+  const { dir, file } = fixture(t);
+  const digest = text => createHash('sha256').update(text).digest('hex');
+  catalog.push({ name: 'local-notes', repo, path: 'skills/local-notes', revision: 'a'.repeat(40),
+    files: { 'SKILL.md': digest(doc('local-notes', 'Notes')), 'run.js': digest('void 1') } });
+  t.after(() => catalog.pop());
+  const options = { 'min-days': '10' };
+  const { report } = await evaluate(dir, options, { fetch(url, init) {
+    writeFileSync(file, 'void 2');
+    return github(100)(url, init);
+  } });
+  assert.equal(report.exitCode, 2);
+  assert.ok(report.results[0].findings.some(f => f.id === 'changed-during-review'));
+  writeFileSync(file, 'void 1');
+  assert.equal((await evaluate(dir, options, { fetch: github(100) })).report.decision, 'eligible');
+  await assert.rejects(evaluate(dir, { publisher: '' }), /게시자/);
 });
 
 test('gate stops before preview on missing or young publishers and permits a verified retry', async t => {

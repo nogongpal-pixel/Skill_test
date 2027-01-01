@@ -40,10 +40,20 @@ const SkillThreats = (() => {
   }
 
   // High-confidence policy denials outrank incomplete scans. Other warnings still require review.
-  const deny = new Set(['known-source', 'known-file', 'host-download', 'encoded-launch',
+  const deny = new Set(['known-source', 'known-file', 'host-download', 'repo-download', 'encoded-launch',
     'loader-chain', 'remote-exec', 'young-publisher']);
   function blocks(finding) {
     return deny.has(finding.id);
+  }
+
+  // Every entry point applies the same priority, including after additional checks.
+  function summarize(report) {
+    for (const item of report.results) item.blocked = item.findings.some(blocks);
+    report.incomplete = !!(report.truncated || report.incomplete || report.results.some(r => r.incomplete));
+    if (report.results.some(r => r.blocked)) report.exitCode = 3;
+    else if (report.incomplete) report.exitCode = 2;
+    else report.exitCode = Number(report.results.some(r => r.severity !== 'clear'));
+    return report;
   }
 
   // Build the directory from the same sets used for decisions. Names are evidence only.
@@ -75,7 +85,7 @@ const SkillThreats = (() => {
     return rows;
   }
 
-  return { source, blockedHost, blocks, fingerprints, entries, counts: {
+  return { source, blockedHost, blocks, summarize, fingerprints, entries, counts: {
     repos: repos.size, hosts: hosts.size, accounts: accounts.size, versions: versions.length, fingerprints: fingerprints.size,
   } };
 })();

@@ -1,0 +1,59 @@
+name: Build Skill Guard desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288
+        with:
+          version: '11.25.0'
+      - name: Check scanner and feed handling
+        run: node --test tests/*.test.mjs
+      - name: Install pinned packaging tools
+        run: pnpm --dir apps/desktop install --frozen-lockfile --ignore-scripts
+      - name: Package desktop application
+        run: pnpm --dir apps/desktop run package:${{ matrix.platform }}
+      - name: Exercise packaged Windows app
+        if: runner.os == 'Windows'
+        run: node apps/desktop/smoke.mjs 'dist/desktop/win-unpacked/Skill Guard.exe'
+      - name: Verify Debian package and exercise extracted application
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          dpkg-deb --info dist/desktop/*.deb
+          dpkg-deb --extract dist/desktop/*.deb "$RUNNER_TEMP/test-app"
+          xvfb-run -a node apps/desktop/smoke.mjs "$RUNNER_TEMP/test-app/opt/skill-guard/skill-guard"
+      - name: Generate checksums
+        run: node apps/desktop/checksums.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Skill-Guard-${{ matrix.platform }}-x64
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/desktop/Skill-Guard-*.exe
+            dist/desktop/Skill-Guard-*.deb
+            dist/desktop/Skill-Guard-*.tar.gz
+            dist/desktop/SHA256SUMS.txt
