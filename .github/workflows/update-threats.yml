@@ -1,0 +1,104 @@
+name: Update skill blocklist
+
+on:
+  schedule:
+    - cron: '23 18 * * *' # 03:23 Asia/Seoul
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-threats.yml
+      - tools/update-threats.mjs
+      - threat-data.js
+
+concurrency:
+  group: skill-guard-blocklist
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    env:
+      PUBLIC_LIST: https://nogongpal-pixel.github.io/Skill_test/threat-data.js
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Validate both JFrog feeds and compare the published list
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/update-threats.mjs
+          # Also reconcile an interrupted deployment, even when the feeds have not changed.
+          if git diff --quiet HEAD -- threat-data.js && git diff --quiet origin/gh-pages -- threat-data.js; then
+            curl --fail --silent --show-error --retry 2 --max-time 30 \
+              "$PUBLIC_LIST?check=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/live.js"
+            if cmp -s threat-data.js "$RUNNER_TEMP/live.js"; then
+              echo "No indicator changes or pending deployments." >> "$GITHUB_STEP_SUMMARY"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Test the candidate with the full scanner suite
+        if: steps.check.outputs.publish == 'true' || github.event_name != 'schedule'
+        run: node --test tests/*.test.mjs
+
+      - name: Commit only the tested snapshot on main and gh-pages
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          pages="$RUNNER_TEMP/pages"
+          git worktree add --detach "$pages" origin/gh-pages
+          cp threat-data.js "$pages/threat-data.js"
+          for tree in . "$pages"; do
+            git -C "$tree" add -- threat-data.js
+            if ! git -C "$tree" diff --cached --quiet -- threat-data.js; then
+              git -C "$tree" commit -m 'Refresh verified JFrog skill indicators' -- threat-data.js
+            fi
+          done
+          # Fast-forward both refs together, or neither if a concurrent edit won.
+          pages_sha=$(git -C "$pages" rev-parse HEAD)
+          git -c 'credential.helper=!gh auth git-credential' push --atomic origin \
+            "HEAD:refs/heads/main" "$pages_sha:refs/heads/gh-pages"
+
+      - name: Request a Pages build and verify the public snapshot
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GITHUB_TOKEN pushes alone do not start branch-based Pages builds.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error --max-time 10 \
+              "$PUBLIC_LIST?verify=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live.js" &&
+              cmp -s threat-data.js "$RUNNER_TEMP/live.js"; then
+              echo 'Verified the deployed blocklist on GitHub Pages.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo '::error::Public blocklist does not match the tested snapshot.'
+          exit 1
