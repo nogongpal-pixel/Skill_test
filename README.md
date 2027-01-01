@@ -26,20 +26,22 @@
 ### 차단 기준
 
 - [JFrog 조사](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)의 [저장소 목록](https://research.jfrog.com/leaderboardcoup-skills-sh-campaign-github-kit-skills.csv)과 추가 보고된 저장소 1개, `buruviqis88` 계정 전체를 차단합니다. [배포 호스트 목록](https://research.jfrog.com/leaderboardcoup-skills-sh-campaign-windows-infostealer-campaign-skills.csv)도 정확히 일치하면 접속하지 않고 차단합니다. 이름이나 `-kit` 접미사만으로 차단하지 않습니다.
-- [Snyk ToxicSkills](https://github.com/snyk-labs/toxicskills-goof)에서 확인한 세 사례는 저장소, 커밋, 검사 경로를 함께 대조합니다. 해당 경로를 포함하는 상위 폴더도 차단합니다. 다른 커밋이나 별개 폴더에는 같은 판정을 적용하지 않습니다.
+- [Snyk ToxicSkills](https://github.com/snyk-labs/toxicskills-goof#refs)에서 악성으로 명시한 스킬은 저장소, 커밋, 검사 경로를 함께 대조합니다. 해당 경로를 포함하는 상위 폴더도 차단합니다. 다른 커밋이나 별개 폴더에는 같은 판정을 적용하지 않습니다.
 - 알려진 출처는 저장소가 삭제돼도 차단합니다. 이때 JSON의 `preflight`는 `true`이며 파일 검사 수는 0입니다. 목록 밖에서 조회에 실패하면 오류로 중단합니다.
-- 출처가 달라져도 알려진 악성 문서(`twitter-sum`)의 SHA-256 지문, 디코딩한 명령이나 내려받은 내용을 바로 실행하는 구문, 알려진 로더 식별자와 실행 호출의 조합, 악성 호스트에서 가져오는 구문을 확인하면 차단합니다. 인코딩이나 식별자 하나만으로 차단하지 않습니다.
+- 출처가 달라져도 알려진 악성 문서의 SHA-256 지문, 디코딩한 명령이나 내려받은 내용을 바로 실행하는 구문, 알려진 로더 식별자와 실행 호출의 조합, 악성 호스트에서 가져오는 구문을 확인하면 차단합니다. 인코딩이나 식별자 하나만으로 차단하지 않습니다.
 - 출처를 알 수 없는 복사본이나 코드가 바뀐 변종은 놓칠 수 있습니다.
 
 ### 차단 목록 자동 갱신
 
-[Update skill blocklist](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml)가 매일 한국시간 03:23(UTC 18:23)에 JFrog CSV 두 개를 확인합니다. GitHub Actions에서 수동으로 실행할 수도 있습니다. 목록 안에 있는 주소는 방문하지 않습니다.
+[Update skill blocklist](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml)가 매일 한국시간 03:23(UTC 18:23)에 JFrog CSV 두 개와 Snyk ToxicSkills의 악성 사례 목록을 확인합니다. GitHub Actions에서 수동으로 실행할 수도 있습니다.
 
-1. `node tools/update-threats.mjs`가 두 응답을 모두 검증합니다. 다운로드 실패, 잘못된 형식, 빈 목록, 한 목록에서 기존 항목의 20% 초과 삭제는 자동 반영을 중단합니다. 항목 순서, 중복, 대소문자, 부가 정보만 바뀌면 기존 파일을 유지합니다.
+1. `node tools/update-threats.mjs`는 JFrog 목록 속 주소를 열지 않고 저장소와 호스트를 검증합니다. 빈 목록이나 한 목록에서 기존 항목의 20% 초과 삭제는 자동 반영을 중단합니다. Snyk는 명시된 악성 사례 중 전체 커밋 ID로 고정된 GitHub `SKILL.md`만 메모리에서 읽어 SHA-256 지문을 계산합니다. 스킬 원문은 저장하거나 실행하지 않습니다.
 2. 변경 또는 미완료 배포가 있으면 전체 테스트를 실행합니다. 통과한 `threat-data.js`만 `main`과 `gh-pages`에 함께 반영하고 Pages 빌드를 요청합니다. 다른 사람이 브랜치를 변경해 푸시할 수 없으면 두 브랜치 모두 그대로 둡니다.
 3. 공개 파일과 테스트한 파일을 비교합니다. 푸시 뒤 배포가 실패했다면 다음 실행에서 다시 시도합니다. 이전 차단 목록이 필요한 경우 잘못된 원본을 먼저 확인하고 자동 갱신을 일시 중지한 뒤 이전 버전의 `threat-data.js`를 복원하세요.
 
-일일 자동화는 JFrog 목록만 갱신합니다. `threats.js`에 따로 기록한 계정, 개별 커밋, 파일 지문과 정책은 수동 관리합니다. 로컬 복사본은 저장소의 최신 변경을 받아야 갱신됩니다.
+Snyk 문서가 삭제되거나 접근 제한 응답(404, 410, 451)이 오면 기존 출처와 지문을 유지합니다. 처음부터 원문이 없는 경우 지문은 비워 두고 출처로 차단합니다. 목록에서 사라진 악성 버전도 유지합니다. 자료 형식 변경, 고정된 문서의 지문 불일치, 다운로드 오류가 발생하면 갱신을 중단합니다. 로컬 복사본은 저장소의 최신 변경을 받아야 갱신됩니다.
+
+매월 첫 실행에서는 목록 변경과 관계없이 전체 테스트와 공개 파일 검증을 수행합니다. 해당 월과 원본 지문, 확인 가능한 문서 수, 공개본 지문, 실행 링크를 `main`의 [월간 검증 기록](blocklist-audit.json)에 남깁니다. 실패한 달에는 성공하는 날 기록을 갱신합니다. 기록만 바뀌면 Pages를 다시 배포하지 않습니다. 정상 작동 시 매달 저장소에 검증 기록이 쌓이므로 사용자가 따로 커밋하지 않아도 [GitHub의 비활성 기준](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 도달하지 않습니다. 장기간 실행이 불가능하거나 쓰기 권한이 해제되면 Actions에서 실행 상태와 권한을 확인하세요.
 
 ## 명령줄 검사
 

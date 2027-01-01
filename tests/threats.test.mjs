@@ -42,6 +42,22 @@ test('offline JFrog snapshot contains exact unique hosts and repository names', 
   }
 });
 
+test('all retained Snyk references and available fingerprints are active in the scanner', () => {
+  assert.ok(data.snyk.length >= 3);
+  assert.equal(threats.counts.versions, data.snyk.length);
+  assert.ok(threats.fingerprints.has('66273fae2360d0f21ab4bfa67a18603924d871ce8eb0879de6682d143afb0e8f'));
+  assert.ok(!threats.fingerprints.has(null));
+  for (const [repo, ref, path, hash] of data.snyk) {
+    assert.match(repo, publisher.validRepo);
+    assert.match(ref, /^[a-f0-9]{40}$/);
+    assert.equal(threats.source({ repo, ref, path }).id, 'known-source');
+    if (hash !== null) {
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      assert.ok(threats.fingerprints.has(hash));
+    }
+  }
+});
+
 test('all five reported samples, aliases and listed hosts deny before the first request', async () => {
   let calls = 0;
   for (const link of [

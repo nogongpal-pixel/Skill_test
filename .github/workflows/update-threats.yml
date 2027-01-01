@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/update-threats.yml
       - tools/update-threats.mjs
+      - tools/monthly-audit.mjs
       - threat-data.js
 
 concurrency:
@@ -37,7 +38,11 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
-      - name: Validate both JFrog feeds and compare the published list
+      - name: Check whether the monthly verification is due
+        id: audit
+        run: node tools/monthly-audit.mjs --due >> "$GITHUB_OUTPUT"
+
+      - name: Validate JFrog and Snyk indicators and compare the published list
         id: check
         shell: bash
         run: |
@@ -56,7 +61,7 @@ jobs:
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Test the candidate with the full scanner suite
-        if: steps.check.outputs.publish == 'true' || github.event_name != 'schedule'
+        if: steps.check.outputs.publish == 'true' || steps.audit.outputs.due == 'true' || github.event_name != 'schedule'
         run: node --test tests/*.test.mjs
 
       - name: Commit only the tested snapshot on main and gh-pages
@@ -74,7 +79,7 @@ jobs:
           for tree in . "$pages"; do
             git -C "$tree" add -- threat-data.js
             if ! git -C "$tree" diff --cached --quiet -- threat-data.js; then
-              git -C "$tree" commit -m 'Refresh verified JFrog skill indicators' -- threat-data.js
+              git -C "$tree" commit -m 'Refresh verified JFrog and Snyk skill indicators' -- threat-data.js
             fi
           done
           # Fast-forward both refs together, or neither if a concurrent edit won.
@@ -102,3 +107,20 @@ jobs:
           done
           echo '::error::Public blocklist does not match the tested snapshot.'
           exit 1
+
+      - name: Record monthly feed coverage and Pages verification on main
+        if: ${{ !cancelled() && steps.audit.outputs.due == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          METRICS: ${{ steps.check.outputs.metrics }}
+          RESULT: ${{ job.status }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/monthly-audit.mjs
+          git add -- blocklist-audit.json
+          if git diff --cached --quiet -- blocklist-audit.json; then exit 0; fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Record monthly blocklist verification' -- blocklist-audit.json
+          git -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
