@@ -4,6 +4,7 @@ const SkillThreats = (() => {
   const data = typeof module !== 'undefined' ? require('./threat-data.js') : SkillThreatData;
   const hosts = new Set(data.hosts);
   const repos = new Set([...data.repos, 'orbitwalrusweb8/agent-skills-kit']);
+  const accounts = new Set(['buruviqis88']);
   const jfrog = 'https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/';
   const snyk = 'https://github.com/snyk-labs/toxicskills-goof';
 
@@ -26,7 +27,7 @@ const SkillThreats = (() => {
     }
     if (hosts.has(host)) return finding(jfrog, host, 'JFrog 악성 배포 호스트 목록과 일치합니다.');
     if (!name) return;
-    if (name.startsWith('buruviqis88/')) {
+    if (name.includes('/') && accounts.has(name.split('/')[0])) {
       return finding(jfrog, name, 'JFrog가 보고한 악성 배포 계정과 일치합니다.');
     }
     if (repos.has(name)) return finding(jfrog, name, 'JFrog 악성 저장소 목록과 일치합니다.');
@@ -43,7 +44,7 @@ const SkillThreats = (() => {
   }
 
   return { source, blockedHost, blocks, fingerprints, counts: {
-    repos: repos.size, hosts: hosts.size, versions: versions.length, fingerprints: fingerprints.size,
+    repos: repos.size, hosts: hosts.size, accounts: accounts.size, versions: versions.length, fingerprints: fingerprints.size,
   } };
 })();
 if (typeof module !== 'undefined') module.exports = SkillThreats;
