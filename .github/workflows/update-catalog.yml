@@ -1,0 +1,110 @@
+name: Update official skill catalog
+
+on:
+  schedule:
+    - cron: '23 19 * * *' # 04:23 Asia/Seoul
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-catalog.yml
+      - tools/build-catalog.mjs
+      - tests/build-catalog.test.mjs
+      - catalog.js
+
+# Both schedules publish to the same two branches.
+concurrency:
+  group: skill-guard-blocklist
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    env:
+      PUBLIC_CATALOG: https://nogongpal-pixel.github.io/Skill_test/catalog.js
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Rebuild official manifests from OpenAI and Anthropic Git objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/build-catalog.mjs --refresh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the candidate catalog and scanner
+        run: node --test tests/*.test.mjs
+
+      - name: Check both branches and the live catalog for pending changes
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Also reconcile an interrupted deployment, even when the upstreams have not changed.
+          if git diff --quiet HEAD -- catalog.js && git diff --quiet origin/gh-pages -- catalog.js; then
+            curl --fail --silent --show-error --retry 2 --max-time 30 \
+              "$PUBLIC_CATALOG?check=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/live-catalog.js"
+            if cmp -s catalog.js "$RUNNER_TEMP/live-catalog.js"; then
+              echo "Both branches and the public catalog match the tested snapshot." >> "$GITHUB_STEP_SUMMARY"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit only the tested snapshot on main and gh-pages
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          pages="$RUNNER_TEMP/pages"
+          git worktree add --detach "$pages" origin/gh-pages
+          cp catalog.js "$pages/catalog.js"
+          for tree in . "$pages"; do
+            git -C "$tree" add -- catalog.js
+            if ! git -C "$tree" diff --cached --quiet -- catalog.js; then
+              git -C "$tree" commit -m 'Refresh official skill manifests and SHA-256 fingerprints' -- catalog.js
+            fi
+          done
+          # Fast-forward both refs together, or neither if a concurrent edit won.
+          pages_sha=$(git -C "$pages" rev-parse HEAD)
+          git -c 'credential.helper=!gh auth git-credential' push --atomic origin \
+            "HEAD:refs/heads/main" "$pages_sha:refs/heads/gh-pages"
+
+      - name: Request a Pages build and verify the public snapshot
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GITHUB_TOKEN pushes alone do not start branch-based Pages builds.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error --max-time 10 \
+              "$PUBLIC_CATALOG?verify=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live-catalog.js" &&
+              cmp -s catalog.js "$RUNNER_TEMP/live-catalog.js"; then
+              echo 'Verified the deployed catalog on GitHub Pages.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo '::error::Public catalog does not match the tested snapshot.'
+          exit 1

@@ -3,15 +3,27 @@ import assert from 'node:assert/strict';
 import catalog from '../catalog.js';
 import directory from '../official-browser.js';
 
-test('the directory includes every pinned official folder, even with identical skill names', () => {
+// Search expectations must not freeze the upstreams' set of skill names.
+const examples = [
+  ['openai/skills', 'skills/.curated/pdf'],
+  ['openai/skills', 'skills/.curated/openai-docs'],
+  ['openai/skills', 'skills/.system/openai-docs'],
+  ['anthropics/skills', 'skills/pdf'],
+  ['anthropics/skills', 'skills/frontend-design'],
+].map(([repo, path]) => ({ repo, path, name: path.split('/').at(-1) }));
+
+test('the directory includes every pinned official folder', () => {
   const all = directory.search(catalog, '');
   assert.deepEqual(new Set(all), new Set(catalog));
   assert.equal(new Set(all.map(directory.folderUrl)).size, catalog.length);
   for (const item of all) {
     assert.equal(directory.folderUrl(item), 'https://github.com/' + item.repo + '/tree/' + item.revision + '/' + item.path);
   }
-  assert.deepEqual(directory.search(catalog, '  PDF  ').map(item => item.repo), ['anthropics/skills', 'openai/skills']);
-  assert.deepEqual(directory.search(catalog, 'openai-docs').map(item => item.path), [
+});
+
+test('search keeps duplicate names across publishers and paths', () => {
+  assert.deepEqual(directory.search(examples, '  PDF  ').map(item => item.repo), ['anthropics/skills', 'openai/skills']);
+  assert.deepEqual(directory.search(examples, 'openai-docs').map(item => item.path), [
     'skills/.curated/openai-docs', 'skills/.system/openai-docs',
   ]);
 });
@@ -24,10 +36,10 @@ test('official search accepts names, partial repo names, GitHub URLs and publish
       assert.deepEqual(directory.search(catalog, query), filtered);
     }
   }
-  assert.equal(directory.search(catalog, 'FRONTEND-DESIGN')[0].name, 'frontend-design');
-  assert.equal(directory.search(catalog, 'pdf', 'openai/skills').length, 1);
-  assert.equal(directory.search(catalog, 'Anthropic pdf')[0].repo, 'anthropics/skills');
-  assert.deepEqual(directory.search(catalog, 'frontend-design', 'openai/skills'), []);
+  assert.equal(directory.search(examples, 'FRONTEND-DESIGN')[0].name, 'frontend-design');
+  assert.equal(directory.search(examples, 'pdf', 'openai/skills').length, 1);
+  assert.equal(directory.search(examples, 'Anthropic pdf')[0].repo, 'anthropics/skills');
+  assert.deepEqual(directory.search(examples, 'frontend-design', 'openai/skills'), []);
   assert.deepEqual(directory.search(catalog, 'https://github.com/unknown/skills'), []);
 });
 

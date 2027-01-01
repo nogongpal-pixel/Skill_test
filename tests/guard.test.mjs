@@ -20,9 +20,18 @@ const scan = async (name, files) => (await guard.scan(name,
 const ids = item => item.findings.map(f => f.id);
 
 test('official catalog contains complete manifests pinned to the two upstreams', () => {
-  assert.deepEqual(guard.sources.map(s => s.count), [44, 19]);
+  assert.deepEqual(guard.sources.map(s => s.repo), ['openai/skills', 'anthropics/skills']);
+  for (const source of guard.sources) {
+    const entries = catalog.filter(item => item.repo === source.repo);
+    assert.ok(entries.length > 0);
+    assert.equal(source.count, entries.length);
+    assert.equal(new Set(entries.map(item => item.path)).size, entries.length);
+    assert.ok(entries.every(item => item.revision === source.revision));
+  }
   for (const item of catalog) {
     assert.match(item.revision, /^[a-f0-9]{40}$/);
+    assert.equal(item.name, item.path.split('/').at(-1));
+    assert.match(item.path, item.repo === 'openai/skills' ? /^skills\/\.(?:system|curated)\/[^/]+$/ : /^skills\/[^/]+$/);
     assert.ok(Object.hasOwn(item.files, 'SKILL.md'));
     for (const hash of Object.values(item.files)) assert.match(hash, /^[a-f0-9]{64}$/);
   }

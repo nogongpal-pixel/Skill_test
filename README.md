@@ -117,15 +117,23 @@ node cli.mjs ".\my-skill" --gate --publisher owner/repository --sandbox scripts/
 - 파일 5,000개, 개별 4 MiB, 총 64 MiB까지 검사합니다. CLI는 깊이 48, 탐색 항목 10,000개로 제한하며 심볼릭 링크, 정션, 하드 링크와 특수 파일은 건너뛰고 알립니다.
 - 실행 중인 프로세스나 네트워크를 감시하지 않습니다. 중간에 바뀌는 폴더, 파일 권한, 대체 데이터 스트림, 외부 의존성, 난독화된 동작은 놓칠 수 있습니다. 의심 파일을 자동으로 삭제하거나 이동하지 않습니다.
 
-## 공식 기준 목록
+## 공식 기준 목록 자동 갱신
 
-- [OpenAI 44개](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills) — `.system`과 `.curated`
-- [Anthropic 19개](https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills) — `skills` 바로 아래의 스킬
+[Update official skill catalog](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-catalog.yml)가 매일 한국시간 04:23(UTC 19:23)에 다음 두 저장소의 `main`을 확인합니다. Actions에서 수동으로 실행할 수도 있습니다. 차단 목록과는 별도로 실행하며 두 작업이 동시에 배포하지 않도록 순서를 조정합니다.
 
-목록은 특정 커밋에 고정되어 있고 자동 갱신되지 않습니다. 같은 이름의 배포본이 여러 개면 파일 차이가 가장 적은 기준본을 표시합니다. 신뢰할 수 있는 두 공식 Git 저장소의 로컬 복제본에서 아래 명령으로 `catalog.js`를 재생성할 수 있습니다. 두 저장소에 위 커밋이 있어야 합니다.
+- [OpenAI](https://github.com/openai/skills/tree/main/skills)의 `skills/.system`과 `skills/.curated` 바로 아래에서 `SKILL.md`가 있는 폴더
+- [Anthropic](https://github.com/anthropics/skills/tree/main/skills)의 `skills` 바로 아래에서 `SKILL.md`가 있는 폴더
+
+1. `node tools/build-catalog.mjs --refresh`는 두 저장소를 임시로 받아 각 커밋의 Git 원본에서 스킬별 모든 파일의 SHA-256 지문을 계산합니다. 스킬을 설치하거나 실행하지 않습니다. 경로와 파일 내용이 그대로면 기존 커밋을 유지합니다.
+2. 새 스킬, 파일 추가·수정·삭제, 폴더 변경을 반영한 `catalog.js`로 전체 테스트를 실행합니다. 한 저장소라도 수집에 실패하거나 목록이 비거나 기존 스킬의 20%를 초과해 사라지면 자동 반영을 중단합니다. 심볼릭 링크, 민감한 파일 경로, 차단 지문, 테스트 실패도 배포를 막습니다.
+3. 변경이 있으면 검증한 `catalog.js`만 `main`과 `gh-pages`에 함께 푸시합니다. Pages 빌드를 요청하고 공개 파일을 바이트 단위로 비교합니다. 두 브랜치와 공개본이 모두 일치하면 배포를 건너뜁니다. 배포가 중단된 경우 다음 실행에서 다시 확인합니다.
+
+사이트의 공식 스킬 목록과 검사기는 같은 기준을 사용합니다. 같은 이름의 배포본이 여러 개면 파일 차이가 가장 적은 기준본을 표시합니다. 로컬 복사본은 저장소의 최신 변경을 받아야 갱신됩니다.
+
+현재 기준을 오프라인에서 재생성하려면 `catalog.js`에 기록된 커밋이 있는 두 공식 Git 저장소의 로컬 복제본을 사용하세요.
 
 ```powershell
 node tools/build-catalog.mjs <OpenAI-저장소-경로> <Anthropic-저장소-경로>
 ```
 
-목록을 갱신할 때는 `tools/build-catalog.mjs`에 고정된 커밋과 테스트의 기대 개수를 함께 검토하세요. 검사 대상이 제공한 파일을 기준 목록으로 사용하지 마세요.
+검사 대상이 제공한 파일을 기준 목록으로 사용하지 마세요.
