@@ -28,7 +28,7 @@ jobs:
       contents: write
       pages: write
     env:
-      PUBLIC_CATALOG: https://nogongpal-pixel.github.io/Skill_test/catalog.js
+      PUBLIC_CATALOG: https://nogongpal-pixel.github.io/Skill-Guard/catalog.js
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

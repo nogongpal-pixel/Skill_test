@@ -1,7 +1,7 @@
 'use strict';
 
 const BlocklistStatus = (() => {
-  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/';
+  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill-Guard/actions/workflows/';
   const schedules = {
     blocklist: { file: 'update-threats.yml', hourUTC: 18 },
     official: { file: 'update-catalog.yml', hourUTC: 19 },

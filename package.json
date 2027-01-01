@@ -1,6 +1,6 @@
 {
   "name": "skill-guard-local",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Offline provenance and security checks for Agent Skills",
   "license": "MIT",

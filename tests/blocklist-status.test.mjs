@@ -44,7 +44,7 @@ test('official status reads only the catalog workflow and recovers after an API 
     urls.push(url);
     return Response.json(url.includes('/runs?') ? { workflow_runs: [] } : workflow);
   }, 'official');
-  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/update-catalog.yml';
+  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill-Guard/actions/workflows/update-catalog.yml';
   assert.deepEqual(urls, [endpoint, endpoint + '/runs?branch=main&per_page=20']);
   assert.equal(result.label, '기록 없음');
 });
@@ -74,7 +74,7 @@ test('manual success cannot mask a missed schedule, and a failed run keeps the l
 
 test('status fetch is anonymous and fails closed on refusal, redirects or bad data', async () => {
   const request = async (url, options) => {
-    assert.ok(url.startsWith('https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml'));
+    assert.ok(url.startsWith('https://api.github.com/repos/nogongpal-pixel/Skill-Guard/actions/workflows/update-threats.yml'));
     assert.equal(options.redirect, 'error');
     assert.equal(options.credentials, 'omit');
     assert.equal(options.referrerPolicy, 'no-referrer');

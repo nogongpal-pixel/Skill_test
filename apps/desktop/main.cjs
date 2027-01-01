@@ -34,7 +34,7 @@ function openWindow() {
     if (url !== home) event.preventDefault();
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/github\.com\/(?:nogongpal-pixel\/Skill_test|(?:openai|anthropics)\/skills\/tree\/[a-f0-9]{40}\/skills\/[a-z0-9._/-]+)$/i.test(url)) {
+    if (/^https:\/\/github\.com\/(?:nogongpal-pixel\/Skill-Guard|(?:openai|anthropics)\/skills\/tree\/[a-f0-9]{40}\/skills\/[a-z0-9._/-]+)$/i.test(url)) {
       shell.openExternal(url).catch(() => {});
     }
     return { action: 'deny' };

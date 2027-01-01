@@ -19,8 +19,8 @@ test('the website links directly to each desktop package for the displayed versi
   const downloads = html.match(/<section id="downloads"[\s\S]*?<\/section>/)?.[0];
   assert.ok(downloads);
   const version = downloads.match(/v(\d+\.\d+\.\d+) · x64/)?.[1];
-  assert.ok(version);
-  const base = 'https://github.com/nogongpal-pixel/Skill_test/releases/download/v' + version + '/Skill-Guard-' + version + '-';
+  assert.equal(version, JSON.parse(readFileSync(new URL('../apps/desktop/package.json', import.meta.url), 'utf8')).version);
+  const base = 'https://github.com/nogongpal-pixel/Skill-Guard/releases/download/v' + version + '/Skill-Guard-' + version + '-';
   const links = Array.from(downloads.matchAll(/<a href="([^"]+)" download/g), match => match[1]);
   assert.deepEqual(links, ['win-x64.exe', 'linux-x64.deb', 'linux-x64.tar.gz'].map(name => base + name));
 });
@@ -52,13 +52,15 @@ test('desktop uses data only and pins both lists to the same Pages commit', asyn
   const received = await feeds.update(base, async (url, options) => {
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'error');
     calls.push(url);
     if (url.startsWith('https://api.github.com/')) return Response.json({ sha });
     return new Response(url.endsWith('catalog.js') ? official : blocked);
   });
   assert.deepEqual(received, base);
   assert.equal(calls.length, 3);
-  assert.ok(calls.slice(1).every(url => url.startsWith('https://raw.githubusercontent.com/nogongpal-pixel/Skill_test/' + sha + '/')));
+  assert.equal(calls[0], 'https://api.github.com/repos/nogongpal-pixel/Skill-Guard/commits/gh-pages');
+  assert.ok(calls.slice(1).every(url => url.startsWith('https://raw.githubusercontent.com/nogongpal-pixel/Skill-Guard/' + sha + '/')));
   assert.deepEqual(feeds.decode(official + '\nthrow Error("never execute");', blocked, base), base);
 });
 

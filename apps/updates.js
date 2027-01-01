@@ -117,9 +117,9 @@ const AppFeeds = (() => {
   }
 
   async function update(base, request = fetch) {
-    const { sha } = JSON.parse(await download('https://api.github.com/repos/nogongpal-pixel/Skill_test/commits/gh-pages', request));
+    const { sha } = JSON.parse(await download('https://api.github.com/repos/nogongpal-pixel/Skill-Guard/commits/gh-pages', request));
     check(commit(sha));
-    const prefix = 'https://raw.githubusercontent.com/nogongpal-pixel/Skill_test/' + sha + '/';
+    const prefix = 'https://raw.githubusercontent.com/nogongpal-pixel/Skill-Guard/' + sha + '/';
     const [catalog, threats] = await Promise.all(['catalog.js', 'threat-data.js'].map(name => download(prefix + name, request)));
     return decode(catalog, threats, base);
   }

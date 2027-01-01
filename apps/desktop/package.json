@@ -1,12 +1,12 @@
 {
   "name": "skill-guard",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Inspect agent skills locally and verify public GitHub sources.",
   "main": "main.cjs",
   "private": true,
   "author": "nogongpal-pixel",
   "license": "MIT",
-  "homepage": "https://github.com/nogongpal-pixel/Skill_test",
+  "homepage": "https://github.com/nogongpal-pixel/Skill-Guard",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "prepareWeb": "node ../prepare.mjs",

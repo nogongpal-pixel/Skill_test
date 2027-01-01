@@ -1,8 +1,12 @@
 # Skill Guard
 
+[웹 검사기](https://nogongpal-pixel.github.io/Skill-Guard/) · [Windows·Linux 앱 다운로드](https://nogongpal-pixel.github.io/Skill-Guard/#downloads)
+
 [Agent Skills](https://agentskills.io/specification)의 출처와 위험 신호를 따로 검사합니다. 공개 GitHub 링크를 붙여넣거나 로컬 폴더를 선택할 수 있습니다. 링크 검사는 악성 출처 목록을 먼저 확인한 뒤 차단되지 않은 스킬의 게시자를 조회합니다. 로컬 검사는 기본적으로 오프라인입니다. 브라우저는 검사 대상 코드를 실행하지 않습니다.
 
 ## Windows와 Linux 데스크톱 앱
+
+v0.3.0은 저장소 이름 변경으로 목록을 갱신할 수 없습니다. [릴리스 페이지](https://github.com/nogongpal-pixel/Skill-Guard/releases/latest)에서 v0.3.1 이상을 받아 업데이트하세요.
 
 Windows x64는 설치 프로그램 `Skill-Guard-버전-win-x64.exe`를 사용합니다. Debian 계열 Linux x64는 `.deb` 패키지를 설치하면 앱 메뉴에서 **Skill Guard**를 열 수 있습니다. 설치 없이 쓰려면 `.tar.gz` 압축을 풀고 `skill-guard/skill-guard`를 실행하세요. Linux에서는 그래픽 환경과 Chromium 샌드박스를 지원하는 사용자 네임스페이스가 필요합니다.
 
@@ -49,7 +53,7 @@ Windows x64는 설치 프로그램 `Skill-Guard-버전-win-x64.exe`를 사용합
 
 공개 사이트는 로그인 없이 GitHub Actions의 상태와 최근 실행 기록을 조회합니다. 상태 옆 새로고침 버튼으로 다시 확인할 수 있습니다. 첫 예약 실행 전에는 **예약됨**, 최근 예약 점검이 성공하면 **정상**으로 표시합니다. 예약 시각에서 2시간이 지나도록 실행 기록이 없거나 실행이 1시간을 초과하면 **지연**으로 표시합니다. **최근 성공**에는 수동 실행과 코드 변경에 따른 실행도 포함됩니다. 조회가 실패해도 차단 검사는 작동합니다. 로컬 파일로 열면 상태를 조회하지 않습니다.
 
-[Update skill blocklist](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml)가 매일 한국시간 03:23(UTC 18:23)에 JFrog CSV 두 개와 Snyk ToxicSkills의 악성 사례 목록을 확인합니다. GitHub Actions에서 수동으로 실행할 수도 있습니다.
+[Update skill blocklist](https://github.com/nogongpal-pixel/Skill-Guard/actions/workflows/update-threats.yml)가 매일 한국시간 03:23(UTC 18:23)에 JFrog CSV 두 개와 Snyk ToxicSkills의 악성 사례 목록을 확인합니다. GitHub Actions에서 수동으로 실행할 수도 있습니다.
 
 1. `node tools/update-threats.mjs`는 JFrog 목록 속 주소를 열지 않고 저장소와 호스트를 검증합니다. 빈 목록이나 한 목록에서 기존 항목의 20% 초과 삭제는 자동 반영을 중단합니다. Snyk는 명시된 악성 사례 중 전체 커밋 ID로 고정된 GitHub `SKILL.md`만 메모리에서 읽어 SHA-256 지문을 계산합니다. 스킬 원문은 저장하거나 실행하지 않습니다.
 2. 변경 또는 미완료 배포가 있으면 전체 테스트를 실행합니다. 통과한 `threat-data.js`만 `main`과 `gh-pages`에 함께 반영하고 Pages 빌드를 요청합니다. 다른 사람이 브랜치를 변경해 푸시할 수 없으면 두 브랜치 모두 그대로 둡니다.
@@ -132,7 +136,7 @@ node cli.mjs ".\my-skill" --gate --publisher owner/repository --sandbox scripts/
 
 사이트의 **공식 스킬** 행에서 **마지막 변경**은 현재 목록이나 파일 지문이 바뀐 시각입니다. **최근 성공**은 변경 없이 점검을 마친 경우도 포함합니다. 두 시각 모두 한국시간으로 표시됩니다. 차단 목록과 공식 스킬의 자동 업데이트 상태는 각각 조회하며, 각 행의 새로고침 버튼으로 해당 작업만 다시 확인할 수 있습니다. 첫 예약 실행 전에는 **예약됨**, 최근 예약 점검이 성공하면 **정상**으로 표시됩니다.
 
-[Update official skill catalog](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-catalog.yml)가 매일 한국시간 04:23(UTC 19:23)에 다음 두 저장소의 `main`을 확인합니다. Actions에서 수동으로 실행할 수도 있습니다. 차단 목록과는 별도로 실행하며 두 작업이 동시에 배포하지 않도록 순서를 조정합니다.
+[Update official skill catalog](https://github.com/nogongpal-pixel/Skill-Guard/actions/workflows/update-catalog.yml)가 매일 한국시간 04:23(UTC 19:23)에 다음 두 저장소의 `main`을 확인합니다. Actions에서 수동으로 실행할 수도 있습니다. 차단 목록과는 별도로 실행하며 두 작업이 동시에 배포하지 않도록 순서를 조정합니다.
 
 - [OpenAI](https://github.com/openai/skills/tree/main/skills)의 `skills/.system`과 `skills/.curated` 바로 아래에서 `SKILL.md`가 있는 폴더
 - [Anthropic](https://github.com/anthropics/skills/tree/main/skills)의 `skills` 바로 아래에서 `SKILL.md`가 있는 폴더
