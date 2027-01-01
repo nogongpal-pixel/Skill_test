@@ -1,7 +1,11 @@
 'use strict';
 
 const BlocklistStatus = (() => {
-  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/update-threats.yml';
+  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/';
+  const schedules = {
+    blocklist: { file: 'update-threats.yml', hourUTC: 18 },
+    official: { file: 'update-catalog.yml', hourUTC: 19 },
+  };
   const hour = 3600000;
 
   function formatTime(value) {
@@ -11,7 +15,7 @@ const BlocklistStatus = (() => {
     return kst.slice(0, 10).replaceAll('-', '.') + ' ' + kst.slice(11, 16) + ' KST';
   }
 
-  function classify(workflow, runs, now = Date.now()) {
+  function classify(workflow, runs, now = Date.now(), source = 'blocklist') {
     if (!Array.isArray(runs) || typeof workflow?.state !== 'string') throw Error('Invalid workflow metadata');
     const recent = runs.slice().sort((a, b) => Date.parse(b.run_started_at || b.created_at) - Date.parse(a.run_started_at || a.created_at));
     const last = recent[0];
@@ -30,8 +34,8 @@ const BlocklistStatus = (() => {
     if (last.conclusion !== 'success') return result('실패', 'bad', '마지막 업데이트가 실패했습니다. 실행 기록에서 원인을 확인하세요.');
     if (!Number.isFinite(Date.parse(success))) throw Error('Invalid success time');
 
-    // 18:23 UTC daily. Allow two hours for Actions scheduling delays.
-    const slot = 18 * hour + 23 * 60000;
+    // Allow two hours for scheduling delays after each workflow's own daily slot.
+    const slot = schedules[source].hourUTC * hour + 23 * 60000;
     const due = Math.floor((now - slot - 2 * hour) / (24 * hour)) * 24 * hour + slot;
     const scheduled = recent.find(r => r.event === 'schedule');
     if (!scheduled && Date.parse(workflow.created_at) >= due) return result('예약됨', 'busy');
@@ -42,16 +46,16 @@ const BlocklistStatus = (() => {
     return result('정상', 'ok');
   }
 
-  async function read(request = fetch) {
+  async function read(request = fetch, source = 'blocklist') {
     const options = { credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(10000) };
     const get = async path => {
-      const res = await request(endpoint + path, options);
+      const res = await request(endpoint + schedules[source].file + path, options);
       if (!res.ok || res.redirected) throw Error('Status unavailable');
       return res.json();
     };
     const [workflow, history] = await Promise.all([get(''), get('/runs?branch=main&per_page=20')]);
-    return classify(workflow, history.workflow_runs);
+    return classify(workflow, history.workflow_runs, Date.now(), source);
   }
 
   function mount() {
@@ -63,8 +67,6 @@ const BlocklistStatus = (() => {
       total += count;
     }
     el('list-total').textContent = total.toLocaleString('ko-KR') + '건';
-    el('list-time').textContent = formatTime(SkillThreatData.updatedAt);
-    if (SkillThreatData.updatedAt) el('list-time').dateTime = SkillThreatData.updatedAt;
     const toggles = document.querySelectorAll('.directory-toggle');
     function showDirectory(active) {
       for (const toggle of toggles) {
@@ -81,13 +83,27 @@ const BlocklistStatus = (() => {
       el('official-search').focus({ preventScroll: true });
     });
 
-    const button = el('health-refresh');
+    monitor('blocklist', el('list-time'), SkillThreatData.updatedAt);
+    monitor('official', el('official-time'), SKILL_CATALOG.updatedAt);
+  }
+
+  function monitor(source, time, updatedAt) {
+    time.textContent = formatTime(updatedAt);
+    if (Number.isFinite(Date.parse(updatedAt))) time.dateTime = updatedAt;
+    const row = time.closest('.list-overview');
+    const button = row.querySelector('.health-refresh');
+    const labelElement = row.querySelector('.health-label');
+    const notice = row.querySelector('.health-note');
+    const lastSuccess = row.querySelector('.health-success');
+    const kstHour = String((schedules[source].hourUTC + 9) % 24).padStart(2, '0');
+    const schedule = '매일 ' + kstHour + ':23 KST';
+    labelElement.title = schedule;
     function show({ label, tone, note, success }) {
-      el('health-label').textContent = label;
-      el('health-label').dataset.tone = tone;
-      el('health-note').hidden = !note;
-      el('health-note').textContent = note || '';
-      el('health-success').textContent = success ? '최근 성공 ' + formatTime(success) : '매일 03:23 KST';
+      labelElement.textContent = label;
+      labelElement.dataset.tone = tone;
+      notice.hidden = !note;
+      notice.textContent = note || '';
+      lastSuccess.textContent = success ? '최근 성공 ' + formatTime(success) : schedule;
     }
     // Opening the offline scanner must never initiate a network request.
     if (location.origin !== 'https://nogongpal-pixel.github.io') {
@@ -102,7 +118,7 @@ const BlocklistStatus = (() => {
       show({ label: '확인 중', tone: 'busy' });
       let state;
       try {
-        state = await read();
+        state = await read(fetch, source);
       } catch {
         state = { label: '조회 불가', tone: 'unknown', note: 'GitHub에 연결할 수 없거나 요청 한도에 도달했습니다. 기존 목록으로 검사할 수 있습니다.' };
       } finally {

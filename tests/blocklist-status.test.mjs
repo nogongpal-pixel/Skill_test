@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import status from '../blocklist-status.js';
 import data from '../threat-data.js';
 import threats from '../threats.js';
+import catalog from '../catalog.js';
 
 const workflow = { state: 'active', created_at: '2026-10-01T00:00:00Z' };
 const run = {
@@ -14,9 +15,38 @@ const check = (extra, asOf = now) => status.classify(workflow, [{ ...run, ...ext
 
 test('loaded list carries a valid change time, all five count categories and KST rollover', () => {
   assert.ok(Number.isFinite(Date.parse(data.updatedAt)));
+  assert.ok(Number.isFinite(Date.parse(catalog.updatedAt)));
   assert.deepEqual(Object.keys(threats.counts).sort(), ['accounts', 'fingerprints', 'hosts', 'repos', 'versions']);
   assert.equal(status.formatTime('2026-12-31T15:01:20Z'), '2027.01.01 00:01 KST');
   assert.equal(status.formatTime('invalid'), '확인 불가');
+});
+
+test('official status uses the separate 04:23 KST schedule and keeps the last successful check', () => {
+  const scheduled = { ...run, created_at: '2027-01-01T19:24:00Z', updated_at: '2027-01-01T19:25:00Z' };
+  const before = Date.parse('2027-01-02T21:22:59Z');
+  const due = before + 1000;
+  assert.equal(status.classify(workflow, [scheduled], before).label, '지연');
+  assert.equal(status.classify(workflow, [scheduled], before, 'official').label, '정상');
+  assert.equal(status.classify(workflow, [scheduled], due, 'official').label, '지연');
+  const later = { ...scheduled, created_at: '2027-01-02T19:24:00Z', updated_at: '2027-01-02T19:25:00Z' };
+  const failed = status.classify(workflow, [scheduled, { ...later, conclusion: 'failure' }], due, 'official');
+  assert.equal(failed.label, '실패');
+  assert.equal(failed.success, scheduled.updated_at);
+  assert.equal(status.classify(workflow, [scheduled, later], due, 'official').label, '정상');
+  assert.equal(status.classify(workflow, [{ ...later, event: 'push' }], due, 'official').label, '지연');
+});
+
+test('official status reads only the catalog workflow and recovers after an API denial', async () => {
+  const urls = [];
+  await assert.rejects(status.read(async () => new Response(null, { status: 403 }), 'official'));
+  const result = await status.read(async (url, options) => {
+    assert.equal(options.credentials, 'omit');
+    urls.push(url);
+    return Response.json(url.includes('/runs?') ? { workflow_runs: [] } : workflow);
+  }, 'official');
+  const endpoint = 'https://api.github.com/repos/nogongpal-pixel/Skill_test/actions/workflows/update-catalog.yml';
+  assert.deepEqual(urls, [endpoint, endpoint + '/runs?branch=main&per_page=20']);
+  assert.equal(result.label, '기록 없음');
 });
 
 test('scheduled successes, delays, first schedule, disabled state and missing records are distinct', () => {

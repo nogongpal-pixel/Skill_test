@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, refresh, render, selectSnapshot } from '../tools/build-catalog.mjs';
+import { build, refresh, render, selectSnapshot, snapshot } from '../tools/build-catalog.mjs';
 import guard from '../scanner.js';
 import catalog from '../catalog.js';
 import threats from '../threats.js';
@@ -14,6 +14,16 @@ const sha256 = data => createHash('sha256').update(data).digest('hex');
 const openai = 'openai/skills', anthropic = 'anthropics/skills';
 const root = 'skills/.curated/catalog-demo/';
 const doc = '---\nname: catalog-demo\ndescription: Example\n---\nSample\n';
+
+test('catalog time changes only with the effective snapshot, not successful daily checks', () => {
+  const later = new Date(Date.parse(catalog.updatedAt) + 86400000);
+  const same = structuredClone([...catalog]);
+  assert.equal(snapshot(same, catalog, later), render(catalog));
+  assert.ok(snapshot(same, catalog, later).includes(catalog.updatedAt));
+  same[0].files['SKILL.md'] = sha256('revised');
+  assert.ok(snapshot(same, catalog, later).includes(later.toISOString()));
+  assert.ok(snapshot(catalog.slice(1), catalog, later).includes(later.toISOString()));
+});
 
 // Construct Git objects without checking out any files or depending on a network.
 function fixture(t) {

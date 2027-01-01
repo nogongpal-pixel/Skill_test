@@ -119,6 +119,8 @@ node cli.mjs ".\my-skill" --gate --publisher owner/repository --sandbox scripts/
 
 ## 공식 기준 목록 자동 갱신
 
+사이트의 **공식 스킬** 행에서 **마지막 변경**은 현재 목록이나 파일 지문이 바뀐 시각입니다. **최근 성공**은 변경 없이 점검을 마친 경우도 포함합니다. 두 시각 모두 한국시간으로 표시됩니다. 차단 목록과 공식 스킬의 자동 업데이트 상태는 각각 조회하며, 각 행의 새로고침 버튼으로 해당 작업만 다시 확인할 수 있습니다. 첫 예약 실행 전에는 **예약됨**, 최근 예약 점검이 성공하면 **정상**으로 표시됩니다.
+
 [Update official skill catalog](https://github.com/nogongpal-pixel/Skill_test/actions/workflows/update-catalog.yml)가 매일 한국시간 04:23(UTC 19:23)에 다음 두 저장소의 `main`을 확인합니다. Actions에서 수동으로 실행할 수도 있습니다. 차단 목록과는 별도로 실행하며 두 작업이 동시에 배포하지 않도록 순서를 조정합니다.
 
 - [OpenAI](https://github.com/openai/skills/tree/main/skills)의 `skills/.system`과 `skills/.curated` 바로 아래에서 `SKILL.md`가 있는 폴더
