@@ -125,12 +125,4 @@ const BlocklistBrowser = (() => {
 })();
 
 if (typeof module !== 'undefined') module.exports = BlocklistBrowser;
-else {
-  const toggle = document.getElementById('list-toggle');
-  toggle.addEventListener('click', BlocklistBrowser.mount, { once: true });
-  toggle.addEventListener('click', () => {
-    if (!document.getElementById('list-breakdown').hidden) {
-      document.getElementById('blocklist').scrollIntoView({ block: 'start' });
-    }
-  });
-}
+else document.getElementById('list-toggle').addEventListener('click', BlocklistBrowser.mount, { once: true });

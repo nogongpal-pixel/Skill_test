@@ -8,13 +8,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Skill Guard · 스킬 보안 검사</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%23254ce4' d='M18 1 34 7v11q0 12-16 21Q2 30 2 18V7Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='4' d='m10 19 5.5 5.5L27 13'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script defer src="catalog.js"></script>
   <script defer src="review.js"></script>
   <script defer src="threat-data.js?v=6"></script>
   <script defer src="threats.js?v=6"></script>
-  <script defer src="blocklist-status.js"></script>
-  <script defer src="blocklist-browser.js"></script>
+  <script defer src="blocklist-status.js?v=7"></script>
+  <script defer src="blocklist-browser.js?v=7"></script>
+  <script defer src="official-browser.js"></script>
   <script defer src="publisher.js?v=3"></script>
   <script defer src="rules.js?v=4"></script>
   <script defer src="scanner.js?v=3"></script>
@@ -108,9 +109,9 @@
         <div id="filters" role="group" aria-label="검사 결과 필터"></div>
         <div id="list"></div>
       </section>
-      <section id="blocklist" aria-label="악성 스킬 차단 목록 현황">
+      <section id="blocklist" aria-label="차단 목록과 공식 스킬">
         <div class="list-overview">
-          <button id="list-toggle" aria-expanded="false" aria-controls="list-breakdown">
+          <button id="list-toggle" class="directory-toggle" aria-expanded="false" aria-controls="list-breakdown">
             <svg class="list-icon" viewBox="0 0 32 32" aria-hidden="true">
               <path class="tint" d="M16 2 28 7v8q0 9-12 15Q4 24 4 15V7Z"/>
               <path d="M11 12h10m-10 5h10m-10 5h5"/>
@@ -118,8 +119,16 @@
             <span>악성 스킬 차단 목록</span>
             <strong><span id="list-total">—</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></strong>
           </button>
+          <button id="official-toggle" class="directory-toggle" aria-expanded="false" aria-controls="official-panel">
+            <svg class="list-icon" viewBox="0 0 36 36" aria-hidden="true">
+              <path class="tint" d="m18 2 5 3 6 .5 1 6 3 5.5-3 6-1 5-6 1-5 4-5-4-6-1-1-5-3-6 3-5.5 1-6 6-.5Z"/>
+              <path d="m12 17 4 4 8-9"/>
+            </svg>
+            <span>공식 스킬</span>
+            <strong><span id="official-total">—</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></strong>
+          </button>
           <div class="list-updated">
-            <span>마지막 목록 변경</span>
+            <span>차단 목록 마지막 변경</span>
             <time id="list-time">—</time>
           </div>
           <div class="list-health">
@@ -131,12 +140,35 @@
           </div>
         </div>
         <p id="health-note" hidden></p>
+        <div id="official-panel" hidden>
+          <div class="directory-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="official-search" type="search" placeholder="스킬 이름 또는 GitHub 저장소 검색" aria-label="공식 스킬 이름 또는 GitHub 저장소 검색" autocomplete="off" spellcheck="false">
+          </div>
+          <div id="official-types" class="directory-types" role="group" aria-label="공식 저장소 필터"></div>
+          <div class="row directory-summary">
+            <strong id="official-matches" role="status"></strong>
+            <button class="directory-reset" id="official-reset" hidden>검색 초기화</button>
+          </div>
+          <ul id="official-entries" aria-label="공식 스킬 검색 결과"></ul>
+          <p id="official-empty" hidden>일치하는 공식 스킬이 없습니다. 검색어와 저장소 필터를 확인하세요.</p>
+          <p class="list-help">스킬을 선택하면 검사 기준으로 사용한 버전의 공식 GitHub 폴더가 새 탭에서 열립니다.</p>
+          <template id="official-entry">
+            <li>
+              <a target="_blank" rel="noopener noreferrer">
+                <svg aria-hidden="true"><use href="#github"/></svg>
+                <span><strong></strong><small></small></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+              </a>
+            </li>
+          </template>
+        </div>
         <div id="list-breakdown" hidden>
           <div class="directory-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="list-search" type="search" placeholder="스킬 이름 또는 GitHub 저장소 검색" aria-label="스킬 이름 또는 GitHub 저장소 검색" autocomplete="off" spellcheck="false">
           </div>
-          <div id="list-types" role="group" aria-label="차단 기준 필터">
+          <div id="list-types" class="directory-types" role="group" aria-label="차단 기준 필터">
             <button data-type="all" aria-pressed="true">전체 <span id="count-all"></span></button>
             <button data-type="repos" aria-pressed="false">저장소 <span id="count-repos"></span></button>
             <button data-type="hosts" aria-pressed="false">호스트 <span id="count-hosts"></span></button>
@@ -146,7 +178,7 @@
           </div>
           <div class="row directory-summary">
             <strong id="list-matches" role="status"></strong>
-            <button id="list-reset" hidden>검색 초기화</button>
+            <button id="list-reset" class="directory-reset" hidden>검색 초기화</button>
           </div>
           <div id="list-entries" role="region" aria-label="차단 목록 검색 결과" tabindex="0"></div>
           <p class="list-help">항목을 펼치면 관련 스킬과 차단 범위를 볼 수 있습니다. 같은 이름의 정상 스킬도 있으니 출처를 함께 확인하세요.</p>
@@ -168,7 +200,7 @@
           <article>
             <svg viewBox="0 0 36 36" aria-hidden="true"><path class="tint" d="m18 2 5 3 6 .5 1 6 3 5.5-3 6-1 5-6 1-5 4-5-4-6-1-1-5-3-6 3-5.5 1-6 6-.5Z"/><path d="m12 17 4 4 8-9"/></svg>
             <h3>공식 배포본 비교</h3>
-            <p>OpenAI와 Anthropic의 공식 배포본 <b id="count"></b>와 파일별 지문을 대조합니다.</p>
+            <p>OpenAI와 Anthropic의 <button id="official-shortcut" aria-controls="official-panel">공식 스킬 <b id="count"></b></button>와 파일별 지문을 대조합니다.</p>
           </article>
           <article>
             <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tint" cx="15" cy="15" r="11.5"/><path d="m23.5 23.5 9 9M15 9v7m0 4.5v.25"/></svg>
