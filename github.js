@@ -4,6 +4,7 @@ const GitHubSkills = (() => {
   const node = typeof module !== 'undefined';
   const guard = node ? require('./scanner.js') : SkillGuard;
   const policy = node ? require('./publisher.js') : Publisher;
+  const threats = node ? require('./threats.js') : SkillThreats;
   const sha = /^[0-9a-f]{40}$/;
   const badLink = '공개 GitHub 저장소, 스킬 폴더 또는 SKILL.md의 HTTPS 링크를 입력하세요.';
   const safePart = part => part && part !== '.' && part !== '..' && !/[\\/\p{Cc}\p{Cf}]/u.test(part);
@@ -27,6 +28,25 @@ const GitHubSkills = (() => {
       if (kind === 'blob' && path.pop() !== 'SKILL.md') throw Error(badLink);
     }
     return { repo, ref, path: path.join('/') };
+  }
+
+  // Listed non-GitHub URLs are matched locally, never fetched. Strip all URL credentials and queries.
+  function source(input) {
+    if (!input) return {};
+    const host = threats.blockedHost(input.trim());
+    if (host) return { host };
+    return /^https?:\/\//i.test(input.trim()) ? parse(input) : { repo: input };
+  }
+
+  function denied({ repo, host, path, ref }, finding) {
+    const root = host || repo;
+    const report = {
+      scope: host ? 'host' : 'github', root, preflight: true, files: 0, truncated: false, incomplete: false,
+      results: [{ root: path || root, origin: { type: 'denied' }, severity: 'high', incomplete: false,
+        files: 0, hashed: 0, inspected: 0, findings: [finding] }],
+    };
+    if (repo) report.github = { repo, path, official: false, commit: sha.test(ref?.toLowerCase()) ? ref.toLowerCase() : null, excluded: 0 };
+    return policy.decide(report);
   }
 
   function options(signal) {
@@ -99,8 +119,12 @@ const GitHubSkills = (() => {
   }
 
   async function scan(link, { days = policy.defaultDays, progress, signal, request = globalThis.fetch } = {}) {
-    const { repo, ref, path } = parse(link);
     if (!Number.isInteger(days) || days < 1 || days > 36500) throw Error('차단 기준 일수를 확인하세요.');
+    const host = threats.blockedHost(link.trim());
+    const target = host ? { host } : parse(link);
+    const known = threats.source(target);
+    if (known) return denied(target, known);
+    const { repo, ref, path } = target;
     progress?.('GitHub 커밋 확인 중');
     const list = await api(repo + '/commits?per_page=1' + (ref ? '&sha=' + encodeURIComponent(ref) : ''), request, signal);
     const commit = list[0]?.sha;
@@ -108,6 +132,10 @@ const GitHubSkills = (() => {
     if (!sha.test(commit) || !sha.test(treeId) || (ref && sha.test(ref) && ref !== commit)) {
       throw Error('커밋을 확인하지 못했습니다.');
     }
+    // Branch names and abbreviated revisions must be checked again after resolution.
+    const resolved = { repo, path, ref: commit };
+    const hit = threats.source(resolved);
+    if (hit) return denied(resolved, hit);
     progress?.('스킬 폴더 찾는 중');
     const manifest = await api(repo + '/git/trees/' + treeId + '?recursive=1', request, signal);
     if (manifest.sha !== treeId || manifest.truncated !== false || !Array.isArray(manifest.tree)) {
@@ -154,6 +182,6 @@ const GitHubSkills = (() => {
     progress?.('저장소 소유자와 계정 생성일 확인 중');
     return policy.apply(report, { days, required: true }, request);
   }
-  return { scan, parse };
+  return { scan, parse, source };
 })();
 if (typeof module !== 'undefined') module.exports = GitHubSkills;

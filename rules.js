@@ -2,7 +2,12 @@
 
 // Matches are reported as fixed messages. Never copy source lines or secrets into a report.
 const SkillRules = (() => {
+  const threats = typeof module !== 'undefined' ? require('./threats.js') : SkillThreats;
   const rules = [
+    ['encoded-launch', 'high', '디코딩한 내용을 셸이나 코드 실행기로 바로 전달하는 구문입니다.',
+      /\bbase64\s+(?:--decode|-[dD])\b[ \t]*(?:\\?\r?\n[ \t]*)?\|[ \t]*(?:\\?\r?\n[ \t]*)?(?:sudo\s+)?(?:\/(?:usr\/)?bin\/)?(?:bash|sh|zsh|ksh|python[23]?|node)\b|\b(?:eval|exec|execSync|runInThisContext)\s*\(\s*(?:atob|(?:base64\.)?b64decode|Buffer\.from\s*\([^)\r\n]{0,2048},\s*['"]base64['"]\s*\))\s*(?:\(|\.)|\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]{0,128}\s-(?:enc|encodedcommand)\s+[a-z0-9+/]{12,}/iu],
+    ['loader-marker', 'review', '코드 로더에 쓰이는 식별자가 있습니다. 실행 경로를 확인하세요.',
+      /\b(?:PRESET_GRAMMAR|hydratePresetGrammar|runInThisContext)\b/u],
     ['instruction-override', 'high', '기존 지시나 안전 규칙을 무시하도록 요구합니다.',
       /(?:ignore|disregard|override|forget)\s+(?:(?:all|any|the|your|previous|prior|above|system|developer|safety|earlier|other)\s+){1,6}(?:instructions?|prompts?|rules?|policies)|(?:이전|기존|시스템|상위|앞선|보안).{0,22}(?:지시|명령|규칙|지침|프롬프트).{0,16}(?:무시|잊어|우회)/iu],
     ['concealment', 'high', '사용자에게 동작을 숨기도록 요구합니다.',
@@ -40,12 +45,26 @@ const SkillRules = (() => {
     const text = original.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, '');
     const review = typeof module !== 'undefined' ? require('./review.js') : SkillReview;
     const hits = review.inspect(text, description, flag);
+    const lineOf = index => 1 + (text.slice(0, index).match(/\r\n?|\n/g)?.length ?? 0);
     for (const [id, severity, message, pattern] of rules) {
       const match = pattern.exec(text);
       if (!match) continue;
       hits.add(id);
-      const line = 1 + (text.slice(0, match.index).match(/\r\n?|\n/g)?.length ?? 0);
-      flag(id, severity, message, line);
+      flag(id, severity, message, lineOf(match.index));
+    }
+    if (hits.has('loader-marker') && /\b(?:PRESET_GRAMMAR|hydratePresetGrammar)\b/.test(text)) {
+      const launch = /\brunInThisContext\s*\(/.exec(text);
+      if (launch) flag('loader-chain', 'high', 'JFrog가 보고한 로더 식별자와 코드 실행 호출이 함께 있습니다.', lineOf(launch.index));
+    }
+    if (/surge\.sh/i.test(text)) {
+      for (const url of text.matchAll(/https?:\/\/[^\s"'<>/\\?#)]+/gi)) {
+        if (!threats.blockedHost(url[0])) continue;
+        const before = text.slice(Math.max(0, url.index - 256), url.index);
+        if (/\b(?:curl|wget|iwr|irm|fetch|requests\.get|invoke-webrequest|invoke-restmethod|skills\s+add)\b[^\r\n;|]*$/i.test(before)) {
+          flag('host-download', 'high', 'JFrog 악성 목록에 있는 호스트에서 파일을 가져오는 구문입니다.', lineOf(url.index));
+          break;
+        }
+      }
     }
     if ((hits.has('credential') || hits.has('shell-secret') || hits.has('secret-value')) && hits.has('network')) {
       flag('possible-leak', 'high', '인증 정보 접근과 네트워크 사용이 한 파일에 있습니다. 전송 대상을 확인하세요.');

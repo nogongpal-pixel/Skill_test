@@ -1,6 +1,7 @@
 'use strict';
 
 const Publisher = (() => {
+  const threats = typeof module !== 'undefined' ? require('./threats.js') : SkillThreats;
   const defaultDays = 30;
   const validRepo = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[a-z0-9_.-]{1,100}$/i;
   const decisions = {
@@ -9,7 +10,8 @@ const Publisher = (() => {
   };
 
   function decide(report) {
-    report.exitCode = report.results.some(r => r.publisher?.status === 'young') ? 3
+    for (const item of report.results) item.blocked = item.findings.some(threats.blocks);
+    report.exitCode = report.results.some(r => r.blocked) ? 3
       : report.incomplete ? 2 : Number(report.results.some(r => r.severity !== 'clear'));
     report.decision = report.exitCode === 3 ? 'blocked' : report.exitCode === 2 ? 'incomplete'
       : report.exitCode === 1 ? 'review' : report.results.every(r => r.publisher?.status === 'mature') ? 'eligible' : 'clear';
@@ -44,12 +46,21 @@ const Publisher = (() => {
 
   // Only use a repository explicitly supplied by the caller, or a complete catalog match.
   // Never follow an address from the inspected files.
-  async function apply(report, { repo, days = defaultDays, required = false } = {}, request = globalThis.fetch, now = Date.now()) {
+  async function apply(report, { repo, host, ref, path, days = defaultDays, required = false } = {}, request = globalThis.fetch, now = Date.now()) {
     if (!Number.isInteger(days) || days < 1 || days > 36500) throw Error('계정 기준은 1~36500일 사이의 정수여야 합니다.');
+    const denied = threats.source({ repo, host, ref, path });
+    if (denied) {
+      for (const item of report.results) {
+        item.severity = 'high';
+        item.findings.push(denied);
+      }
+      return decide(report);
+    }
     if (!required && repo === undefined) return decide(report);
     const cache = new Map();
     const remote = report.scope === 'github' ? report.github.repo : undefined;
     for (const item of report.results) {
+      if (item.findings.some(threats.blocks)) continue;
       const catalogRepo = ['match', 'eol'].includes(item.origin.type) ? item.origin.repo : undefined;
       const source = remote ?? (repo === undefined ? catalogRepo : report.results.length === 1 ? repo : undefined);
       let reason = '게시자 확인 실패. 단일 스킬에 대해 실제 설치 출처를 주인/저장소 형식으로 지정하세요.';

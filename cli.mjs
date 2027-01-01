@@ -94,9 +94,10 @@ function print(report) {
   const safe = value => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, c => '\\u{' + c.codePointAt(0).toString(16) + '}');
   if (report.github) {
     const { repo, commit, official, excluded } = report.github;
-    console.log('GitHub ' + (official ? '공식 저장소' : '외부 저장소') + ' · ' + repo + ' @ ' + commit);
+    console.log('GitHub ' + (official ? '공식 저장소' : '외부 저장소') + ' · ' + repo + (commit ? ' @ ' + commit : ''));
     if (excluded) console.log('스킬 폴더 밖의 파일 ' + excluded + '개 제외');
   }
+  if (report.preflight) console.log('악성 출처 목록과 일치해 파일을 받기 전에 차단했습니다.');
   if (report.truncated) console.log('파일 또는 폴더 수 한도로 검사가 중단되었습니다.');
   for (const item of report.results) {
     const { origin, severity, incomplete } = item;
@@ -130,14 +131,14 @@ export async function evaluate(target, options = {}, services = {}) {
       throw Error('GitHub 링크는 일회성 정적 검사만 지원합니다. 게시자는 링크에서 확인합니다.');
     }
     const report = await github.scan(target, { days, request: services.fetch });
-    return { report, key: report.github.commit };
+    return { report, key: report.github?.commit ?? report.root };
   }
   const snapshot = { entry: options.sandbox };
   const report = await scanDirectory(target, snapshot);
   const key = signature(report);
   if (services.previous === key) return null;
   await publisher.apply(report, {
-    repo: /^https:\/\//i.test(options.publisher) ? github.parse(options.publisher).repo : options.publisher, days,
+    ...github.source(options.publisher), days,
     required: options.gate || options['min-days'] !== undefined,
   }, services.fetch);
 
