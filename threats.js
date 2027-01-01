@@ -3,8 +3,11 @@
 const SkillThreats = (() => {
   const data = typeof module !== 'undefined' ? require('./threat-data.js') : SkillThreatData;
   const hosts = new Set(data.hosts);
-  const repos = new Set([...data.repos, 'orbitwalrusweb8/agent-skills-kit']);
-  const accounts = new Set(['buruviqis88']);
+  const reportedRepo = 'orbitwalrusweb8/agent-skills-kit';
+  const repos = new Set([...data.repos, reportedRepo]);
+  const accounts = new Map([['buruviqis88', {
+    repo: 'buruviqis88/agent-skills-kit', names: ['angular', 'mcp-builder', 'monorepo-turborepo', 'nx'],
+  }]]);
   const jfrog = 'https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/';
   const snyk = 'https://github.com/snyk-labs/toxicskills-goof';
 
@@ -43,7 +46,36 @@ const SkillThreats = (() => {
     return deny.has(finding.id);
   }
 
-  return { source, blockedHost, blocks, fingerprints, counts: {
+  // Build the directory from the same sets used for decisions. Names are evidence only.
+  function entries() {
+    const rows = [];
+    const byHash = new Map();
+    for (const [target, commit, path, hash] of versions) {
+      const version = { target, commit, path, names: [path.split('/').at(-1)] };
+      rows.push({ type: 'versions', ...version });
+      if (hash) {
+        if (!byHash.has(hash)) byHash.set(hash, []);
+        byHash.get(hash).push(version);
+      }
+    }
+    for (const [hash, matches] of byHash) {
+      rows.push({ type: 'fingerprints', target: hash, matches, names: [...new Set(matches.flatMap(m => m.names))] });
+    }
+    // Additional JFrog reports only name examples for these two broad blocks.
+    for (const [target, example] of accounts) {
+      rows.push({ type: 'accounts', target, examples: true, ...example });
+    }
+    for (const [type, targets] of [['repos', repos], ['hosts', hosts]]) {
+      for (const target of targets) {
+        const names = data.skills?.[target];
+        const examples = !names && target === reportedRepo;
+        rows.push({ type, target, names: names ?? (examples ? ['3d-web-experience'] : []), examples });
+      }
+    }
+    return rows;
+  }
+
+  return { source, blockedHost, blocks, fingerprints, entries, counts: {
     repos: repos.size, hosts: hosts.size, accounts: accounts.size, versions: versions.length, fingerprints: fingerprints.size,
   } };
 })();

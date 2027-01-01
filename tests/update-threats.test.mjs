@@ -12,10 +12,13 @@ const document = '---\nname: notes\ndescription: Write notes\n---\nExample\n';
 const hash = createHash('sha256').update(document).digest('hex');
 
 const previous = {
+  updatedAt: '2026-12-01T00:00:00.000Z',
   hosts: ['a.example.test', 'b.example.test', 'c.example.test', 'd.example.test', 'e.example.test'],
   repos: ['team/notes-kit'],
   snyk: [['team/test', commit, 'skills/notes', hash]],
 };
+previous.skills = Object.fromEntries(previous.hosts.map(host => [host, ['notes']]));
+previous.skills['team/notes-kit'] = ['doc'];
 const hostCsv = (hosts = previous.hosts) => ['host,skill,digest,url',
   ...hosts.map(host => host + ',notes,,')].join('\n');
 const repoCsv = 'repo,skill,helper_sha256_prefix,repo_status\nteam/notes-kit,doc,,deleted';
@@ -37,9 +40,18 @@ function update({ hosts = hostCsv(), repos = repoCsv, status = 200, readme = lis
 }
 
 test('reordered, duplicate and case-only records and changing metadata do not trigger a deployment', async () => {
-  const hosts = hostCsv([...previous.hosts].reverse()) + '\n"A.example.test","skill,with,comma",,https://example.invalid';
+  const hosts = hostCsv([...previous.hosts].reverse()) + '\n"A.example.test","notes",,https://example.invalid';
   const repos = repoCsv + '\nTEAM/NOTES-KIT,doc,1234,"new, ""quoted"" status"';
   assert.equal(await update({ hosts, repos }), null);
+});
+
+test('name-only changes publish sorted, deduplicated search data without changing the block date', async () => {
+  const repos = repoCsv + '\nteam/notes-kit,also-notes,,ok\nteam/notes-kit,also-notes,,ok';
+  const result = await update({ repos });
+  assert.ok(result.includes('"team/notes-kit": ["also-notes","doc"]'));
+  assert.ok(result.includes(previous.updatedAt));
+  assert.ok(!result.includes('also-notes,,ok'));
+  await assert.rejects(update({ repos: repoCsv + '\nteam/notes-kit,<script>,,bad' }));
 });
 
 test('only explicit, pinned Snyk skill references are considered', () => {
