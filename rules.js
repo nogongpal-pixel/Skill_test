@@ -56,7 +56,7 @@ const SkillRules = (() => {
       const launch = /\brunInThisContext\s*\(/.exec(text);
       if (launch) flag('loader-chain', 'high', 'JFrog가 보고한 로더 식별자와 코드 실행 호출이 함께 있습니다.', lineOf(launch.index));
     }
-    if (/surge\.sh/i.test(text)) {
+    if (/https?:\/\//i.test(text)) {
       for (const url of text.matchAll(/https?:\/\/[^\s"'<>/\\?#)]+/gi)) {
         if (!threats.blockedHost(url[0])) continue;
         const before = text.slice(Math.max(0, url.index - 256), url.index);
