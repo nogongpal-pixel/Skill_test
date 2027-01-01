@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Skill Guard · 스킬 보안 검사</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%23254ce4' d='M18 1 34 7v11q0 12-16 21Q2 30 2 18V7Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='4' d='m10 19 5.5 5.5L27 13'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=11">
   <script defer src="catalog.js?v=8"></script>
   <script defer src="review.js?v=10"></script>
   <script defer src="threat-data.js?v=6"></script>
@@ -24,6 +24,7 @@
 </head>
 <body>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L4 8m0-5v5h5M4 14a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></symbol>
     <symbol id="github" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M12 .7A11.6 11.6 0 0 0 8.33 23.3c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.26 3.38.96.11-.75.41-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.73 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.11-3.08 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.63 1.6.23 2.78.11 3.08.74.82 1.19 1.85 1.19 3.12 0 4.46-2.71 5.43-5.3 5.72.42.36.79 1.07.79 2.16v3.17c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/>
@@ -98,12 +99,32 @@
       </div>
     </section>
     <div class="wrap">
+      <section id="downloads" aria-labelledby="downloads-title">
+        <div>
+          <h2 id="downloads-title">데스크톱 앱 다운로드 <span>v0.3.0 · x64</span></h2>
+          <p id="windows-note">Windows 설치 파일은 코드 서명이 없습니다.</p>
+        </div>
+        <div class="download-links">
+          <a href="https://github.com/nogongpal-pixel/Skill_test/releases/download/v0.3.0/Skill-Guard-0.3.0-win-x64.exe" download rel="noreferrer" aria-describedby="windows-note">
+            <span>Windows</span><small>설치용 .exe</small>
+            <svg aria-hidden="true"><use href="#download"/></svg>
+          </a>
+          <a href="https://github.com/nogongpal-pixel/Skill_test/releases/download/v0.3.0/Skill-Guard-0.3.0-linux-x64.deb" download rel="noreferrer">
+            <span>Linux</span><small>Debian 계열 .deb</small>
+            <svg aria-hidden="true"><use href="#download"/></svg>
+          </a>
+          <a href="https://github.com/nogongpal-pixel/Skill_test/releases/download/v0.3.0/Skill-Guard-0.3.0-linux-x64.tar.gz" download rel="noreferrer">
+            <span>Linux</span><small>무설치 .tar.gz</small>
+            <svg aria-hidden="true"><use href="#download"/></svg>
+          </a>
+        </div>
+      </section>
       <div id="progress" hidden><div class="row"><span id="status" role="status"></span><button id="cancel" hidden>검사 중단</button></div><progress aria-label="검사 진행률"></progress></div>
       <p role="alert" id="error" hidden></p>
       <section id="results" hidden aria-labelledby="result-title">
         <div class="row">
           <h2 id="result-title" tabindex="-1">검사 결과</h2>
-          <button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>JSON 저장</button>
+          <button id="save"><svg aria-hidden="true"><use href="#download"/></svg>JSON 저장</button>
         </div>
         <p id="summary"></p>
         <p id="remote-source" hidden></p>
